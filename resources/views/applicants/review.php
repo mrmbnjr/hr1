@@ -224,13 +224,30 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
         return;
     }
 
+    $requirementCount = count($stageRequirements);
+    $clearedCount = count(array_filter(
+        $stageRequirements,
+        static fn (array $requirement): bool => ($requirement['status'] ?? '') === 'Cleared'
+    ));
+    $clearedPercent = (int) round(($clearedCount / $requirementCount) * 100);
+
     $statusClass = [
-        'Pending' => 'badge-orange',
-        'Cleared' => 'badge-green',
-        'Failed'  => 'badge-red'
+        'Pending' => ['class' => 'badge-orange', 'icon' => 'fa-clock'],
+        'Cleared' => ['class' => 'badge-green', 'icon' => 'fa-circle-check'],
+        'Failed'  => ['class' => 'badge-red', 'icon' => 'fa-circle-xmark'],
     ];
 
-    echo '<section class="table-card"><div class="table-scroll">';
+    echo '<section class="table-card">';
+    echo '<div class="requirements-progress">';
+    echo '<div class="requirements-progress__label"><strong>'
+        . $clearedCount . ' of ' . $requirementCount . ' cleared</strong><span>'
+        . $clearedPercent . '%</span></div>';
+    echo '<div class="requirements-progress__track" role="progressbar" aria-label="Requirements cleared" '
+        . 'aria-valuemin="0" aria-valuemax="' . $requirementCount . '" '
+        . 'aria-valuenow="' . $clearedCount . '" '
+        . 'aria-valuetext="' . $clearedCount . ' of ' . $requirementCount . ' cleared">'
+        . '<span style="width: ' . $clearedPercent . '%"></span></div>';
+    echo '</div><div class="table-scroll requirements-table-scroll">';
     echo '<table class="applicant-table requirements-table"><thead><tr>';
     echo '<th>Requirement</th><th>Status</th><th>Verified by</th><th>Notes</th>';
     if ($showActions) {
@@ -246,17 +263,18 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
 
         echo '<tr>';
 
-        echo '<td><strong>'
+        echo '<td data-label="Requirement"><strong>'
             . htmlspecialchars((string) $requirement['requirement_type'])
             . '</strong></td>';
 
-        echo '<td><span class="badge '
-            . htmlspecialchars($statusClass[$status] ?? 'badge-gray')
-            . '">'
+        $statusMeta = $statusClass[$status] ?? ['class' => 'badge-gray', 'icon' => 'fa-circle-question'];
+        echo '<td data-label="Status"><span class="badge requirement-status-badge '
+            . htmlspecialchars($statusMeta['class'])
+            . '"><i class="fa-solid ' . htmlspecialchars($statusMeta['icon']) . '" aria-hidden="true"></i> '
             . htmlspecialchars($status)
             . '</span></td>';
 
-        echo '<td>';
+        echo '<td data-label="Verified by"><span class="requirement-verified">';
         if (!empty($requirement['verified_at'])) {
             echo htmlspecialchars($verifiedBy !== '' ? $verifiedBy : 'HR');
             echo '<small>'
@@ -265,18 +283,18 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
         } else {
             echo '&mdash;';
         }
-        echo '</td>';
+        echo '</span></td>';
 
-        echo '<td>';
+        echo '<td data-label="Notes"><span class="requirement-note">';
         if (!empty($requirement['notes'])) {
             echo nl2br(htmlspecialchars((string) $requirement['notes']));
         } else {
             echo '&mdash;';
         }
-        echo '</td>';
+        echo '</span></td>';
 
         if ($showActions) {
-            echo '<td class="col-actions"><button type="button" '
+            echo '<td class="col-actions" data-label="Action"><button type="button" '
                 . 'class="btn-outline requirement-mark-btn" '
                 . 'data-requirement-id="' . (int) $requirement['requirement_id'] . '" '
                 . 'data-requirement-type="' . htmlspecialchars((string) $requirement['requirement_type']) . '" '
@@ -1029,14 +1047,16 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
         <?php if ($applicant['application_status'] === 'Interview'): ?>
             <section class="detail-section decision-section">
                 <h3><i class="fa-solid fa-gavel"></i> Interview &amp; Assessment Decision</h3>
-                <?php if ($isHrOrManager && !$allInterviewRoundsEvaluated): ?>
-                    <p class="file-note">Complete and evaluate every scheduled round before advancing this applicant.</p>
-                <?php endif; ?>
                 <?php if ($isHrOrManager): ?>
                     <div class="decision-buttons">
-                        <button type="button" class="btn-success btn-block" id="advanceBtn" data-application-id="<?= (int) $applicant['application_id'] ?>"<?= !$allInterviewRoundsEvaluated ? ' disabled' : '' ?>>
-                            <i class="fa-solid fa-forward"></i> Advance to Selection
-                        </button>
+                        <div class="decision-action<?= !$allInterviewRoundsEvaluated ? ' has-disabled-reason' : '' ?>">
+                            <button type="button" class="btn-success btn-block" id="advanceBtn" data-application-id="<?= (int) $applicant['application_id'] ?>"<?= !$allInterviewRoundsEvaluated ? ' disabled aria-describedby="advanceDisabledReason"' : '' ?>>
+                                <i class="fa-solid fa-forward"></i> Advance to Selection
+                            </button>
+                            <?php if (!$allInterviewRoundsEvaluated): ?>
+                                <small class="decision-action__reason" id="advanceDisabledReason">Schedule and evaluate every round first.</small>
+                            <?php endif; ?>
+                        </div>
                         <button type="button" class="btn-danger btn-block rejectBtn" data-application-id="<?= (int) $applicant['application_id'] ?>" data-applicant-id="<?= (int) $applicant['applicant_id'] ?>">
                             <i class="fa-solid fa-user-xmark"></i> Reject / Record Withdrawal
                         </button>
@@ -1108,17 +1128,15 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
                 <section class="detail-section decision-section">
                     <h3><i class="fa-solid fa-gavel"></i> Decision</h3>
 
-                    <?php if (!$allSelectionCleared): ?>
-                        <p class="file-note">
-                            Every selection requirement must be cleared before this applicant
-                            can be approved for offer.
-                        </p>
-                    <?php endif; ?>
-
                     <div class="decision-buttons">
-                        <button type="button" class="btn-success btn-block" id="approveOfferBtn" data-application-id="<?= (int) $applicant['application_id'] ?>"<?= $allSelectionCleared ? '' : ' disabled' ?>>
-                            <i class="fa-solid fa-file-signature"></i> Approve for Offer
-                        </button>
+                        <div class="decision-action<?= !$allSelectionCleared ? ' has-disabled-reason' : '' ?>">
+                            <button type="button" class="btn-success btn-block" id="approveOfferBtn" data-application-id="<?= (int) $applicant['application_id'] ?>"<?= $allSelectionCleared ? '' : ' disabled aria-describedby="approveOfferDisabledReason"' ?>>
+                                <i class="fa-solid fa-file-signature"></i> Approve for Offer
+                            </button>
+                            <?php if (!$allSelectionCleared): ?>
+                                <small class="decision-action__reason" id="approveOfferDisabledReason">Record and clear the required selection checks first.</small>
+                            <?php endif; ?>
+                        </div>
                         <button type="button" class="btn-outline btn-block" id="requestVerificationBtn" data-application-id="<?= (int) $applicant['application_id'] ?>">
                             <i class="fa-solid fa-rotate-left"></i> Additional Verification
                         </button>
@@ -1148,11 +1166,14 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
                 'Declined' => 'badge-red'
             ];
 
+            $offerExpiryTimestamp = $offer !== null && !empty($offer['offer_expires_on'])
+                ? strtotime((string) $offer['offer_expires_on'])
+                : false;
             $offerIsExpired =
                 $offer !== null
                 && $offer['status'] === 'Sent'
-                && !empty($offer['offer_expires_on'])
-                && strtotime((string) $offer['offer_expires_on']) < strtotime('today');
+                && $offerExpiryTimestamp !== false
+                && $offerExpiryTimestamp < strtotime('today');
 
             $preEmploymentRequirements = array_values(
                 array_filter(
@@ -1171,6 +1192,11 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
             $allPreEmploymentCleared =
                 $preEmploymentRequirements !== []
                 && $preEmploymentOutstanding === [];
+            $preEmploymentRequirementCount = count($preEmploymentRequirements);
+            $preEmploymentClearedCount = $preEmploymentRequirementCount - count($preEmploymentOutstanding);
+            $preEmploymentClearedPercent = $preEmploymentRequirementCount > 0
+                ? (int) round(($preEmploymentClearedCount / $preEmploymentRequirementCount) * 100)
+                : 0;
             ?>
             <section class="detail-section">
                 <div class="ai-actions">
@@ -1182,11 +1208,7 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
                             be cleared before the hire can be confirmed.
                         </p>
                     </div>
-                    <?php if ($offer !== null): ?>
-                        <span class="badge <?= $offerStatusClass[$offer['status']] ?? 'badge-gray' ?>">
-                            Offer <?= htmlspecialchars((string) $offer['status']) ?>
-                        </span>
-                    <?php else: ?>
+                    <?php if ($offer === null): ?>
                         <span class="badge badge-gray">Offer not prepared</span>
                     <?php endif; ?>
                 </div>
@@ -1200,14 +1222,71 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
                         <?php endif; ?>
                     </p>
                 <?php else: ?>
+                    <?php
+                    $offerStatus = (string) $offer['status'];
+                    $draftStepState = $offerStatus === 'Draft' ? 'current' : 'completed';
+                    $sentStepState = match ($offerStatus) {
+                        'Draft' => 'upcoming',
+                        'Sent' => $offerIsExpired ? 'expired' : 'current',
+                        default => 'completed',
+                    };
+                    $outcomeStepState = match ($offerStatus) {
+                        'Accepted' => 'accepted',
+                        'Declined' => 'declined',
+                        default => 'upcoming',
+                    };
+                    $outcomeStepLabel = match ($offerStatus) {
+                        'Accepted' => 'Accepted',
+                        'Declined' => 'Declined',
+                        default => 'Accepted / Declined',
+                    };
+                    ?>
                     <div class="offer-card">
+                        <?php if ($offerIsExpired): ?>
+                            <div class="offer-expired-banner" role="alert">
+                                <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                                <div>
+                                    <strong>Offer expired</strong>
+                                    <span>
+                                        This offer expired on <?= date('F d, Y', $offerExpiryTimestamp) ?>.
+                                        Revise and resend it with a new expiry date if it is still open.
+                                    </span>
+                                </div>
+                            </div>
+                        <?php endif; ?>
+
+                        <div class="offer-summary__header">
+                            <div class="offer-salary">
+                                <span>Offered salary</span>
+                                <strong>PHP <?= number_format((float) $offer['offered_salary'], 2) ?></strong>
+                            </div>
+                            <span class="badge <?= $offerStatusClass[$offerStatus] ?? 'badge-gray' ?>">
+                                Offer <?= htmlspecialchars($offerStatus) ?>
+                            </span>
+                        </div>
+
+                        <ol class="offer-stepper" aria-label="Offer progression">
+                            <li class="offer-step is-<?= $draftStepState ?>"<?= $draftStepState === 'current' ? ' aria-current="step"' : '' ?>>
+                                <span class="offer-step__marker"><i class="fa-solid fa-file-lines" aria-hidden="true"></i></span>
+                                <span class="offer-step__label">Draft</span>
+                            </li>
+                            <li class="offer-step is-<?= $sentStepState ?>"<?= in_array($sentStepState, ['current', 'expired'], true) ? ' aria-current="step"' : '' ?>>
+                                <span class="offer-step__marker"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i></span>
+                                <span class="offer-step__label">Sent</span>
+                            </li>
+                            <li class="offer-step is-<?= $outcomeStepState ?>"<?= in_array($outcomeStepState, ['accepted', 'declined'], true) ? ' aria-current="step"' : '' ?>>
+                                <span class="offer-step__marker">
+                                    <i class="fa-solid <?= $outcomeStepState === 'accepted'
+                                        ? 'fa-circle-check'
+                                        : ($outcomeStepState === 'declined' ? 'fa-circle-xmark' : 'fa-envelope-open-text') ?>" aria-hidden="true"></i>
+                                </span>
+                                <span class="offer-step__label"><?= htmlspecialchars($outcomeStepLabel) ?></span>
+                            </li>
+                        </ol>
+
                         <div class="info-grid">
                             <?php
                             infoField('Offered Position', (string) $offer['offered_position']);
-                            infoField(
-                                'Offered Salary',
-                                'PHP ' . number_format((float) $offer['offered_salary'], 2)
-                            );
                             infoField('Employment Type', (string) $offer['employment_type']);
                             infoField(
                                 'Proposed Start Date',
@@ -1216,8 +1295,9 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
                             if (!empty($offer['offer_expires_on'])) {
                                 infoField(
                                     'Offer Expires On',
-                                    date('F d, Y', strtotime((string) $offer['offer_expires_on']))
-                                    . ($offerIsExpired ? ' (expired)' : '')
+                                    $offerExpiryTimestamp !== false
+                                        ? date('F d, Y', $offerExpiryTimestamp)
+                                        : 'Date unavailable'
                                 );
                             }
                             infoField(
@@ -1234,13 +1314,6 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
                             }
                             ?>
                         </div>
-
-                        <?php if ($offerIsExpired): ?>
-                            <p class="file-note offer-expired-note">
-                                This offer has expired. Revise and resend it with a new expiry
-                                date if it is still open.
-                            </p>
-                        <?php endif; ?>
 
                         <?php if (!empty($offer['terms'])): ?>
                             <div class="remarks-box">
@@ -1350,6 +1423,61 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
                 </div>
                 <p class="file-note">The hire is confirmed. Employee account and onboarding information are available in their HR records.</p>
             <?php elseif ($applicant['application_status'] === 'Offer' && $offer !== null && $offer['status'] === 'Accepted'): ?>
+                <section class="hire-checklist-summary" aria-label="Pre-confirmation checklist">
+                    <div class="hire-checklist-summary__header">
+                        <div>
+                            <h4><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> Pre-confirmation checklist</h4>
+                            <p>
+                                <?= $preEmploymentRequirementCount > 0
+                                    ? $preEmploymentClearedCount . ' of ' . $preEmploymentRequirementCount . ' checks cleared'
+                                    : 'No pre-employment checks recorded' ?>
+                            </p>
+                        </div>
+                        <span class="badge <?= $allPreEmploymentCleared ? 'badge-green' : 'badge-orange' ?>">
+                            <?= $allPreEmploymentCleared ? 'Ready' : 'Incomplete' ?>
+                        </span>
+                    </div>
+
+                    <?php if ($preEmploymentRequirementCount > 0): ?>
+                        <div
+                            class="hire-checklist-summary__track"
+                            role="progressbar"
+                            aria-label="Pre-employment checks cleared"
+                            aria-valuemin="0"
+                            aria-valuemax="<?= $preEmploymentRequirementCount ?>"
+                            aria-valuenow="<?= $preEmploymentClearedCount ?>"
+                            aria-valuetext="<?= $preEmploymentClearedCount ?> of <?= $preEmploymentRequirementCount ?> checks cleared"
+                        >
+                            <span style="width: <?= $preEmploymentClearedPercent ?>%"></span>
+                        </div>
+                        <ul class="hire-checklist-summary__list">
+                            <?php foreach ($preEmploymentRequirements as $requirement): ?>
+                                <?php
+                                $checkStatus = (string) ($requirement['status'] ?? 'Pending');
+                                [$checkIcon, $checkBadge] = match ($checkStatus) {
+                                    'Cleared' => ['fa-circle-check', 'badge-green'],
+                                    'Failed' => ['fa-circle-xmark', 'badge-red'],
+                                    default => ['fa-clock', 'badge-orange'],
+                                };
+                                ?>
+                                <li>
+                                    <span class="hire-checklist-summary__name">
+                                        <i class="fa-solid <?= $checkIcon ?>" aria-hidden="true"></i>
+                                        <?= htmlspecialchars((string) $requirement['requirement_type']) ?>
+                                    </span>
+                                    <span class="badge <?= $checkBadge ?>">
+                                        <i class="fa-solid <?= $checkIcon ?>" aria-hidden="true"></i>
+                                        <?= htmlspecialchars($checkStatus) ?>
+                                    </span>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php else: ?>
+                        <p class="hire-checklist-summary__empty">
+                            Add the required pre-employment checks before confirming the hire.
+                        </p>
+                    <?php endif; ?>
+                </section>
                 <p class="file-note">
                     <?= $allPreEmploymentCleared
                         ? 'The accepted offer and required pre-employment checks are complete. The hire can now be confirmed.'
@@ -1357,9 +1485,14 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
                 </p>
                 <?php if ($isHrOrAdmin): ?>
                     <div class="decision-buttons">
-                        <button type="button" class="btn-success btn-block" id="hireBtn" data-application-id="<?= (int) $applicant['application_id'] ?>" data-applicant-id="<?= (int) $applicant['applicant_id'] ?>"<?= $allPreEmploymentCleared ? '' : ' disabled' ?>>
-                            <i class="fa-solid fa-user-check"></i> Confirm Hire
-                        </button>
+                        <div class="decision-action<?= !$allPreEmploymentCleared ? ' has-disabled-reason' : '' ?>">
+                            <button type="button" class="btn-success btn-block" id="hireBtn" data-application-id="<?= (int) $applicant['application_id'] ?>" data-applicant-id="<?= (int) $applicant['applicant_id'] ?>"<?= $allPreEmploymentCleared ? '' : ' disabled aria-describedby="hireDisabledReason"' ?>>
+                                <i class="fa-solid fa-user-check"></i> Confirm Hire
+                            </button>
+                            <?php if (!$allPreEmploymentCleared): ?>
+                                <small class="decision-action__reason" id="hireDisabledReason">Add and clear the required pre-employment checks first.</small>
+                            <?php endif; ?>
+                        </div>
                     </div>
                 <?php endif; ?>
             <?php elseif (in_array($applicant['application_status'], ['Rejected', 'Withdrawn'], true)): ?>
@@ -1681,9 +1814,7 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
                         Select only the completed checks that need to be repeated for
                         <strong><?= htmlspecialchars($applicant['fullname']) ?></strong>.
                     </p>
-                    <?php if ($repeatableSelectionRequirements === []): ?>
-                        <p class="file-note">There are no completed selection checks to request again.</p>
-                    <?php else: ?>
+                    <?php if ($repeatableSelectionRequirements !== []): ?>
                         <div class="verification-options">
                             <?php foreach ($repeatableSelectionRequirements as $requirement): ?>
                                 <label>
@@ -1696,7 +1827,12 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
                     <?php endif; ?>
                     <div class="modal-actions">
                         <button type="button" class="btn-outline" data-close="verifyModal">Cancel</button>
-                        <button type="button" class="btn-primary" id="confirmVerifyBtn" data-application-id="<?= (int) $applicant['application_id'] ?>"<?= $repeatableSelectionRequirements === [] ? ' disabled' : '' ?>>Request Verification</button>
+                        <span class="decision-action--modal">
+                            <button type="button" class="btn-primary" id="confirmVerifyBtn" data-application-id="<?= (int) $applicant['application_id'] ?>"<?= $repeatableSelectionRequirements === [] ? ' disabled aria-describedby="verifyDisabledReason"' : '' ?>>Request Verification</button>
+                            <?php if ($repeatableSelectionRequirements === []): ?>
+                                <small class="decision-action__reason" id="verifyDisabledReason">No completed selection checks are available.</small>
+                            <?php endif; ?>
+                        </span>
                     </div>
                 </div>
             </div>
