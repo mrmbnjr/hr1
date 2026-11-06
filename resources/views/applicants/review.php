@@ -322,13 +322,13 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
     <div class="applicant-review-page">
 
     <?php if (!empty($_SESSION['success'])): ?>
-        <div class="alert alert-success" role="status">
+        <div class="alert alert-success" role="status" aria-live="polite">
             <?= htmlspecialchars($_SESSION['success']); unset($_SESSION['success']); ?>
         </div>
     <?php endif; ?>
 
     <?php if (!empty($_SESSION['error'])): ?>
-        <div class="alert alert-error" role="alert">
+        <div class="alert alert-error" role="alert" aria-live="assertive">
             <?= htmlspecialchars($_SESSION['error']); unset($_SESSION['error']); ?>
         </div>
     <?php endif; ?>
@@ -772,7 +772,15 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
                 <?php foreach ($matchRows as $label => $value): ?>
                     <div class="match-row">
                         <span class="match-label"><?= htmlspecialchars($label) ?></span>
-                        <div class="progress-track">
+                        <div
+                            class="progress-track"
+                            role="progressbar"
+                            aria-label="<?= htmlspecialchars($label) ?>"
+                            aria-valuemin="0"
+                            aria-valuemax="100"
+                            aria-valuenow="<?= number_format($value, 2, '.', '') ?>"
+                            aria-valuetext="<?= htmlspecialchars($label) ?>: <?= number_format($value, 2) ?>%"
+                        >
                             <div class="progress-fill" style="width:<?= number_format($value, 2) ?>%"></div>
                         </div>
                         <span class="match-value"><?= number_format($value, 2) ?>%</span>
@@ -809,11 +817,11 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
             <section class="detail-section decision-section">
                 <h3><i class="fa-solid fa-gavel"></i> Application Review Decision</h3>
                 <p class="file-note">Review the application and screening evidence, then qualify the applicant for interviews or record a decision.</p>
-                <div class="decision-buttons">
-                    <button type="button" class="btn-success btn-block" id="qualifyBtn" data-application-id="<?= (int) $applicant['application_id'] ?>" data-applicant-id="<?= (int) $applicant['applicant_id'] ?>">
+                <div class="decision-bar">
+                    <button type="button" class="btn-primary btn-block decision-bar__primary" id="qualifyBtn" data-application-id="<?= (int) $applicant['application_id'] ?>" data-applicant-id="<?= (int) $applicant['applicant_id'] ?>">
                         <i class="fa-solid fa-user-check"></i> Qualify for Interviews
                     </button>
-                    <button type="button" class="btn-danger btn-block rejectBtn" data-application-id="<?= (int) $applicant['application_id'] ?>" data-applicant-id="<?= (int) $applicant['applicant_id'] ?>">
+                    <button type="button" class="btn-outline btn-block decision-bar__reject rejectBtn" data-application-id="<?= (int) $applicant['application_id'] ?>" data-applicant-id="<?= (int) $applicant['applicant_id'] ?>">
                         <i class="fa-solid fa-user-xmark"></i> Reject / Record Withdrawal
                     </button>
                 </div>
@@ -1048,16 +1056,16 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
             <section class="detail-section decision-section">
                 <h3><i class="fa-solid fa-gavel"></i> Interview &amp; Assessment Decision</h3>
                 <?php if ($isHrOrManager): ?>
-                    <div class="decision-buttons">
-                        <div class="decision-action<?= !$allInterviewRoundsEvaluated ? ' has-disabled-reason' : '' ?>">
-                            <button type="button" class="btn-success btn-block" id="advanceBtn" data-application-id="<?= (int) $applicant['application_id'] ?>"<?= !$allInterviewRoundsEvaluated ? ' disabled aria-describedby="advanceDisabledReason"' : '' ?>>
+                    <div class="decision-bar">
+                        <div class="decision-action decision-bar__item<?= !$allInterviewRoundsEvaluated ? ' has-disabled-reason' : '' ?>">
+                            <button type="button" class="btn-primary btn-block decision-bar__primary" id="advanceBtn" data-application-id="<?= (int) $applicant['application_id'] ?>"<?= !$allInterviewRoundsEvaluated ? ' disabled aria-describedby="advanceDisabledReason"' : '' ?>>
                                 <i class="fa-solid fa-forward"></i> Advance to Selection
                             </button>
                             <?php if (!$allInterviewRoundsEvaluated): ?>
                                 <small class="decision-action__reason" id="advanceDisabledReason">Schedule and evaluate every round first.</small>
                             <?php endif; ?>
                         </div>
-                        <button type="button" class="btn-danger btn-block rejectBtn" data-application-id="<?= (int) $applicant['application_id'] ?>" data-applicant-id="<?= (int) $applicant['applicant_id'] ?>">
+                        <button type="button" class="btn-outline btn-block decision-bar__reject rejectBtn" data-application-id="<?= (int) $applicant['application_id'] ?>" data-applicant-id="<?= (int) $applicant['applicant_id'] ?>">
                             <i class="fa-solid fa-user-xmark"></i> Reject / Record Withdrawal
                         </button>
                     </div>
@@ -1128,19 +1136,19 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
                 <section class="detail-section decision-section">
                     <h3><i class="fa-solid fa-gavel"></i> Decision</h3>
 
-                    <div class="decision-buttons">
-                        <div class="decision-action<?= !$allSelectionCleared ? ' has-disabled-reason' : '' ?>">
-                            <button type="button" class="btn-success btn-block" id="approveOfferBtn" data-application-id="<?= (int) $applicant['application_id'] ?>"<?= $allSelectionCleared ? '' : ' disabled aria-describedby="approveOfferDisabledReason"' ?>>
+                    <div class="decision-bar">
+                        <div class="decision-action decision-bar__item<?= !$allSelectionCleared ? ' has-disabled-reason' : '' ?>">
+                            <button type="button" class="btn-primary btn-block decision-bar__primary" id="approveOfferBtn" data-application-id="<?= (int) $applicant['application_id'] ?>"<?= $allSelectionCleared ? '' : ' disabled aria-describedby="approveOfferDisabledReason"' ?>>
                                 <i class="fa-solid fa-file-signature"></i> Approve for Offer
                             </button>
                             <?php if (!$allSelectionCleared): ?>
                                 <small class="decision-action__reason" id="approveOfferDisabledReason">Record and clear the required selection checks first.</small>
                             <?php endif; ?>
                         </div>
-                        <button type="button" class="btn-outline btn-block" id="requestVerificationBtn" data-application-id="<?= (int) $applicant['application_id'] ?>">
+                        <button type="button" class="btn-outline btn-block decision-bar__secondary" id="requestVerificationBtn" data-application-id="<?= (int) $applicant['application_id'] ?>">
                             <i class="fa-solid fa-rotate-left"></i> Additional Verification
                         </button>
-                        <button type="button" class="btn-danger btn-block rejectBtn" data-application-id="<?= (int) $applicant['application_id'] ?>" data-applicant-id="<?= (int) $applicant['applicant_id'] ?>">
+                        <button type="button" class="btn-outline btn-block decision-bar__reject rejectBtn" data-application-id="<?= (int) $applicant['application_id'] ?>" data-applicant-id="<?= (int) $applicant['applicant_id'] ?>">
                             <i class="fa-solid fa-user-xmark"></i> Reject / Record Withdrawal
                         </button>
                     </div>
@@ -1243,7 +1251,7 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
                     ?>
                     <div class="offer-card">
                         <?php if ($offerIsExpired): ?>
-                            <div class="offer-expired-banner" role="alert">
+                            <div class="offer-expired-banner" role="alert" aria-live="assertive">
                                 <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
                                 <div>
                                     <strong>Offer expired</strong>
@@ -1373,26 +1381,26 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
                         </p>
                     <?php endif; ?>
 
-                    <div class="decision-buttons">
+                    <div class="decision-bar">
                         <?php if ($offer === null || $offer['status'] === 'Draft'): ?>
-                            <button type="button" class="btn-success btn-block" id="sendOfferBtn" data-application-id="<?= (int) $applicant['application_id'] ?>">
+                            <button type="button" class="btn-primary btn-block decision-bar__primary" id="sendOfferBtn" data-application-id="<?= (int) $applicant['application_id'] ?>">
                                 <i class="fa-solid fa-paper-plane"></i> Send Offer
                             </button>
                         <?php endif; ?>
 
                         <?php if ($offer !== null && $offer['status'] === 'Sent'): ?>
-                            <button type="button" class="btn-primary btn-block" id="reviseOfferBtn" data-application-id="<?= (int) $applicant['application_id'] ?>">
+                            <button type="button" class="btn-outline btn-block decision-bar__secondary" id="reviseOfferBtn" data-application-id="<?= (int) $applicant['application_id'] ?>">
                                 <i class="fa-solid fa-pen"></i> Revise &amp; Resend Offer
                             </button>
-                            <button type="button" class="btn-success btn-block" id="recordAcceptBtn" data-application-id="<?= (int) $applicant['application_id'] ?>">
+                            <button type="button" class="btn-primary btn-block decision-bar__primary" id="recordAcceptBtn" data-application-id="<?= (int) $applicant['application_id'] ?>">
                                 <i class="fa-solid fa-check"></i> Record Acceptance
                             </button>
-                            <button type="button" class="btn-outline btn-block" id="recordDeclineBtn" data-application-id="<?= (int) $applicant['application_id'] ?>">
+                            <button type="button" class="btn-outline btn-block decision-bar__secondary" id="recordDeclineBtn" data-application-id="<?= (int) $applicant['application_id'] ?>">
                                 <i class="fa-solid fa-xmark"></i> Record Decline
                             </button>
                         <?php endif; ?>
 
-                        <button type="button" class="btn-danger btn-block rejectBtn" data-application-id="<?= (int) $applicant['application_id'] ?>" data-applicant-id="<?= (int) $applicant['applicant_id'] ?>">
+                        <button type="button" class="btn-outline btn-block decision-bar__reject rejectBtn" data-application-id="<?= (int) $applicant['application_id'] ?>" data-applicant-id="<?= (int) $applicant['applicant_id'] ?>">
                             <i class="fa-solid fa-user-xmark"></i> Reject / Record Withdrawal
                         </button>
 
@@ -1484,9 +1492,9 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
                         : 'Confirm the hire after every required pre-employment check is cleared.' ?>
                 </p>
                 <?php if ($isHrOrAdmin): ?>
-                    <div class="decision-buttons">
-                        <div class="decision-action<?= !$allPreEmploymentCleared ? ' has-disabled-reason' : '' ?>">
-                            <button type="button" class="btn-success btn-block" id="hireBtn" data-application-id="<?= (int) $applicant['application_id'] ?>" data-applicant-id="<?= (int) $applicant['applicant_id'] ?>"<?= $allPreEmploymentCleared ? '' : ' disabled aria-describedby="hireDisabledReason"' ?>>
+                    <div class="decision-bar">
+                        <div class="decision-action decision-bar__item<?= !$allPreEmploymentCleared ? ' has-disabled-reason' : '' ?>">
+                            <button type="button" class="btn-primary btn-block decision-bar__primary" id="hireBtn" data-application-id="<?= (int) $applicant['application_id'] ?>" data-applicant-id="<?= (int) $applicant['applicant_id'] ?>"<?= $allPreEmploymentCleared ? '' : ' disabled aria-describedby="hireDisabledReason"' ?>>
                                 <i class="fa-solid fa-user-check"></i> Confirm Hire
                             </button>
                             <?php if (!$allPreEmploymentCleared): ?>
@@ -1509,11 +1517,11 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
     </div>
 
     <!-- Schedule Interview Modal -->
-    <div class="modal-overlay" id="scheduleModal">
-        <div class="modal-box">
+    <div class="modal-overlay" id="scheduleModal" aria-hidden="true">
+        <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="scheduleModalTitle">
             <div class="modal-header">
-                <h3><i class="fa-solid fa-calendar-days"></i> Schedule Interview or Assessment Round</h3>
-                <button type="button" class="close-btn" data-close="scheduleModal"><i class="fa-solid fa-xmark"></i></button>
+                <h3 id="scheduleModalTitle"><i class="fa-solid fa-calendar-days"></i> Schedule Interview or Assessment Round</h3>
+                <button type="button" class="close-btn" aria-label="Close dialog" data-close="scheduleModal"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <form id="scheduleForm" class="modal-body" method="POST" action="?page=scheduleInterview">
                 <input type="hidden" name="application_id" value="<?= $applicant['application_id']; ?>">
@@ -1582,11 +1590,11 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
     </div>
 
     <!-- Hire Confirmation Modal -->
-    <div class="modal-overlay" id="hireModal">
-        <div class="modal-box modal-small">
+    <div class="modal-overlay" id="hireModal" aria-hidden="true">
+        <div class="modal-box modal-small" role="dialog" aria-modal="true" aria-labelledby="hireModalTitle">
             <div class="modal-header">
-                <h3><i class="fa-solid fa-user-check"></i> Confirm Hiring</h3>
-                <button type="button" class="close-btn" data-close="hireModal"><i class="fa-solid fa-xmark"></i></button>
+                <h3 id="hireModalTitle"><i class="fa-solid fa-user-check"></i> Confirm Hiring</h3>
+                <button type="button" class="close-btn" aria-label="Close dialog" data-close="hireModal"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="modal-body">
                 <p class="confirm-text">
@@ -1611,11 +1619,11 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
     </div>
 
     <!-- Qualify Confirmation Modal -->
-    <div class="modal-overlay" id="qualifyModal">
-        <div class="modal-box modal-small">
+    <div class="modal-overlay" id="qualifyModal" aria-hidden="true">
+        <div class="modal-box modal-small" role="dialog" aria-modal="true" aria-labelledby="qualifyModalTitle">
             <div class="modal-header">
-                <h3><i class="fa-solid fa-user-check"></i> Qualify Applicant</h3>
-                <button type="button" class="close-btn" data-close="qualifyModal"><i class="fa-solid fa-xmark"></i></button>
+                <h3 id="qualifyModalTitle"><i class="fa-solid fa-user-check"></i> Qualify Applicant</h3>
+                <button type="button" class="close-btn" aria-label="Close dialog" data-close="qualifyModal"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="modal-body">
                 <p class="confirm-text">
@@ -1634,11 +1642,11 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
     </div>
 
     <!-- Round Evaluation Modal -->
-    <div class="modal-overlay" id="evaluationModal">
-        <div class="modal-box">
+    <div class="modal-overlay" id="evaluationModal" aria-hidden="true">
+        <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="evaluationModalTitle">
             <div class="modal-header">
-                <h3><i class="fa-solid fa-clipboard-list"></i> Round Evaluation</h3>
-                <button type="button" class="close-btn" data-close="evaluationModal"><i class="fa-solid fa-xmark"></i></button>
+                <h3 id="evaluationModalTitle"><i class="fa-solid fa-clipboard-list"></i> Round Evaluation</h3>
+                <button type="button" class="close-btn" aria-label="Close dialog" data-close="evaluationModal"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <form id="evaluationForm" class="modal-body">
                 <input type="hidden" name="application_id" value="<?= (int) $applicant['application_id'] ?>">
@@ -1697,11 +1705,11 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
     </div>
 
     <!-- Advance to Selection Confirmation Modal -->
-    <div class="modal-overlay" id="advanceModal">
-        <div class="modal-box modal-small">
+    <div class="modal-overlay" id="advanceModal" aria-hidden="true">
+        <div class="modal-box modal-small" role="dialog" aria-modal="true" aria-labelledby="advanceModalTitle">
             <div class="modal-header">
-                <h3><i class="fa-solid fa-forward"></i> Advance to Selection</h3>
-                <button type="button" class="close-btn" data-close="advanceModal"><i class="fa-solid fa-xmark"></i></button>
+                <h3 id="advanceModalTitle"><i class="fa-solid fa-forward"></i> Advance to Selection</h3>
+                <button type="button" class="close-btn" aria-label="Close dialog" data-close="advanceModal"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="modal-body">
                 <p class="confirm-text">
@@ -1742,11 +1750,11 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
     <?php /* The requirement modal serves both the Selection and Offer stage checklists. */ ?>
     <?php if (in_array($applicant['application_status'], ['Selection', 'Offer'], true)): ?>
         <!-- Mark Requirement Modal -->
-        <div class="modal-overlay" id="requirementModal">
-            <div class="modal-box modal-small">
+        <div class="modal-overlay" id="requirementModal" aria-hidden="true">
+            <div class="modal-box modal-small" role="dialog" aria-modal="true" aria-labelledby="requirementModalTitle">
                 <div class="modal-header">
                     <h3><i class="fa-solid fa-clipboard-check"></i> <span id="requirementModalTitle">Mark Requirement</span></h3>
-                    <button type="button" class="close-btn" data-close="requirementModal"><i class="fa-solid fa-xmark"></i></button>
+                    <button type="button" class="close-btn" aria-label="Close dialog" data-close="requirementModal"><i class="fa-solid fa-xmark"></i></button>
                 </div>
                 <form id="requirementForm" class="modal-body">
                     <input type="hidden" name="application_id" value="<?= (int) $applicant['application_id'] ?>">
@@ -1779,11 +1787,11 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
 
     <?php if ($applicant['application_status'] === 'Selection'): ?>
         <!-- Approve for Offer Confirmation Modal -->
-        <div class="modal-overlay" id="approveModal">
-            <div class="modal-box modal-small">
+        <div class="modal-overlay" id="approveModal" aria-hidden="true">
+            <div class="modal-box modal-small" role="dialog" aria-modal="true" aria-labelledby="approveModalTitle">
                 <div class="modal-header">
-                    <h3><i class="fa-solid fa-file-signature"></i> Approve for Offer</h3>
-                    <button type="button" class="close-btn" data-close="approveModal"><i class="fa-solid fa-xmark"></i></button>
+                    <h3 id="approveModalTitle"><i class="fa-solid fa-file-signature"></i> Approve for Offer</h3>
+                    <button type="button" class="close-btn" aria-label="Close dialog" data-close="approveModal"><i class="fa-solid fa-xmark"></i></button>
                 </div>
                 <div class="modal-body">
                     <p class="confirm-text">
@@ -1803,11 +1811,11 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
         </div>
 
         <!-- Request Additional Verification Confirmation Modal -->
-        <div class="modal-overlay" id="verifyModal">
-            <div class="modal-box modal-small">
+        <div class="modal-overlay" id="verifyModal" aria-hidden="true">
+            <div class="modal-box modal-small" role="dialog" aria-modal="true" aria-labelledby="verifyModalTitle">
                 <div class="modal-header">
-                    <h3><i class="fa-solid fa-rotate-left"></i> Request Additional Verification</h3>
-                    <button type="button" class="close-btn" data-close="verifyModal"><i class="fa-solid fa-xmark"></i></button>
+                    <h3 id="verifyModalTitle"><i class="fa-solid fa-rotate-left"></i> Request Additional Verification</h3>
+                    <button type="button" class="close-btn" aria-label="Close dialog" data-close="verifyModal"><i class="fa-solid fa-xmark"></i></button>
                 </div>
                 <div class="modal-body">
                     <p class="confirm-text">
@@ -1841,11 +1849,11 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
 
     <?php if ($applicant['application_status'] === 'Offer'): ?>
         <!-- Offer Modal: send or revise & resend -->
-        <div class="modal-overlay" id="offerModal">
-            <div class="modal-box">
+        <div class="modal-overlay" id="offerModal" aria-hidden="true">
+            <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="offerModalTitle">
                 <div class="modal-header">
                     <h3><i class="fa-solid fa-file-signature"></i> <span id="offerModalTitle">Send Offer</span></h3>
-                    <button type="button" class="close-btn" data-close="offerModal"><i class="fa-solid fa-xmark"></i></button>
+                    <button type="button" class="close-btn" aria-label="Close dialog" data-close="offerModal"><i class="fa-solid fa-xmark"></i></button>
                 </div>
                 <form id="offerForm" class="modal-body">
                     <input type="hidden" name="application_id" value="<?= (int) $applicant['application_id'] ?>">
@@ -1902,11 +1910,11 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
         </div>
 
         <!-- Record Acceptance Confirmation Modal -->
-        <div class="modal-overlay" id="acceptModal">
-            <div class="modal-box modal-small">
+        <div class="modal-overlay" id="acceptModal" aria-hidden="true">
+            <div class="modal-box modal-small" role="dialog" aria-modal="true" aria-labelledby="acceptModalTitle">
                 <div class="modal-header">
-                    <h3><i class="fa-solid fa-check"></i> Record Acceptance</h3>
-                    <button type="button" class="close-btn" data-close="acceptModal"><i class="fa-solid fa-xmark"></i></button>
+                    <h3 id="acceptModalTitle"><i class="fa-solid fa-check"></i> Record Acceptance</h3>
+                    <button type="button" class="close-btn" aria-label="Close dialog" data-close="acceptModal"><i class="fa-solid fa-xmark"></i></button>
                 </div>
                 <div class="modal-body">
                     <p class="confirm-text">
@@ -1923,11 +1931,11 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
         </div>
 
         <!-- Record Decline Confirmation Modal -->
-        <div class="modal-overlay" id="declineModal">
-            <div class="modal-box modal-small">
+        <div class="modal-overlay" id="declineModal" aria-hidden="true">
+            <div class="modal-box modal-small" role="dialog" aria-modal="true" aria-labelledby="declineModalTitle">
                 <div class="modal-header">
-                    <h3><i class="fa-solid fa-xmark"></i> Record Decline</h3>
-                    <button type="button" class="close-btn" data-close="declineModal"><i class="fa-solid fa-xmark"></i></button>
+                    <h3 id="declineModalTitle"><i class="fa-solid fa-xmark"></i> Record Decline</h3>
+                    <button type="button" class="close-btn" aria-label="Close dialog" data-close="declineModal"><i class="fa-solid fa-xmark"></i></button>
                 </div>
                 <div class="modal-body">
                     <p class="confirm-text">
@@ -1953,11 +1961,11 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
     <?php endif; ?>
 
     <!-- Reject Modal -->
-    <div class="modal-overlay" id="rejectModal">
-        <div class="modal-box modal-small">
+    <div class="modal-overlay" id="rejectModal" aria-hidden="true">
+        <div class="modal-box modal-small" role="dialog" aria-modal="true" aria-labelledby="rejectModalTitle">
             <div class="modal-header">
-                <h3><i class="fa-solid fa-user-xmark"></i> Reject Applicant</h3>
-                <button type="button" class="close-btn" data-close="rejectModal"><i class="fa-solid fa-xmark"></i></button>
+                <h3 id="rejectModalTitle"><i class="fa-solid fa-user-xmark"></i> Reject Applicant</h3>
+                <button type="button" class="close-btn" aria-label="Close dialog" data-close="rejectModal"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <form id="rejectForm" class="modal-body">
                 <label>

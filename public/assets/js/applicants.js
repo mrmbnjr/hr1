@@ -517,17 +517,51 @@
 
     /* -------------------- Modals -------------------- */
 
-    function openModal(id) { document.getElementById(id).classList.add('active'); }
-    function closeModal(id) {
+    const modalTriggers = new Map();
+
+    function openModal(id, trigger = document.activeElement) {
         const modal = document.getElementById(id);
-        if (modal) modal.classList.remove('active');
+        if (!modal) return;
+
+        modalTriggers.set(id, trigger && typeof trigger.focus === 'function' ? trigger : null);
+        modal.setAttribute('aria-hidden', 'false');
+        modal.classList.add('active');
+
+        const initialFocus = modal.querySelector('.close-btn')
+            || modal.querySelector('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])');
+        initialFocus?.focus();
     }
+
+    function closeModal(id, restoreFocus = true) {
+        const modal = document.getElementById(id);
+        if (!modal) return;
+
+        modal.classList.remove('active');
+        modal.setAttribute('aria-hidden', 'true');
+
+        const trigger = modalTriggers.get(id);
+        modalTriggers.delete(id);
+        if (restoreFocus && trigger?.isConnected && !trigger.disabled) trigger.focus();
+    }
+
     function closeAllModals() {
-        ['scheduleModal', 'hireModal', 'rejectModal', 'qualifyModal',
-         'evaluationModal', 'advanceModal', 'requirementModal',
-         'approveModal', 'verifyModal', 'offerModal', 'acceptModal',
-         'declineModal'].forEach(closeModal);
+        const openModals = Array.from(document.querySelectorAll('.modal-overlay.active'));
+        const lastModal = openModals[openModals.length - 1];
+        const trigger = lastModal ? modalTriggers.get(lastModal.id) : null;
+
+        openModals.forEach(modal => closeModal(modal.id, false));
+        if (trigger?.isConnected && !trigger.disabled) trigger.focus();
     }
+
+    document.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        const openModals = document.querySelectorAll('.modal-overlay.active');
+        const modal = openModals[openModals.length - 1];
+        if (!modal) return;
+
+        event.preventDefault();
+        closeModal(modal.id);
+    });
 
     document.querySelectorAll('[data-close]').forEach(btn => {
         btn.addEventListener('click', () => closeModal(btn.dataset.close));

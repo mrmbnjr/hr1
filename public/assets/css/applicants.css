@@ -887,7 +887,7 @@
 .detail-section > h3 + .info-grid,
 .detail-section > h3 + .interview-empty,
 .detail-section > h3 + .interview-scheduled,
-.detail-section > h3 + .decision-buttons {
+.detail-section > h3 + .decision-bar {
     margin-top: 18px;
 }
 
@@ -1082,8 +1082,42 @@
 
 .decision-section { border-color: var(--gold); }
 
-.decision-buttons { display: flex; gap: 12px; flex-wrap: wrap; }
-.decision-buttons button { flex: 1; min-width: 160px; padding: 12px 16px; }
+.decision-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.decision-bar > button {
+    flex: 1 1 180px;
+    min-width: 160px;
+    padding: 12px 16px;
+}
+
+.decision-bar__item {
+    display: flex;
+    flex: 1 1 220px;
+    min-width: 180px;
+}
+
+.decision-bar__item > button { width: 100%; min-width: 0; }
+
+.decision-bar > .decision-bar__reject {
+    flex: 0 1 230px;
+    margin-left: auto;
+    padding-left: 16px;
+    border-left: 1px solid var(--border);
+    color: var(--status-rejected);
+    border-color: var(--status-rejected);
+    background: var(--card-bg);
+}
+
+.decision-bar .decision-bar__reject:hover {
+    color: var(--status-rejected);
+    border-color: var(--status-rejected);
+    background: var(--badge-red-bg);
+}
 
 .decision-action {
     display: flex;
@@ -1118,6 +1152,16 @@
 .decision-action--modal .decision-action__reason { text-align: right; }
 
 @media (max-width: 640px) {
+    .decision-bar { align-items: stretch; flex-direction: column; }
+    .decision-bar > button,
+    .decision-bar .decision-bar__item { width: 100%; flex: 0 0 auto; }
+    .decision-bar > .decision-bar__reject {
+        flex: 0 0 auto;
+        margin-left: 0;
+        padding-left: 12px;
+        border-left: 0;
+        border-top: 1px solid var(--border);
+    }
     .decision-action.has-disabled-reason { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -1326,15 +1370,21 @@
     transition: opacity 0.18s ease;
     z-index: 90;
     padding: 20px;
+    overscroll-behavior: contain;
 }
 
 .modal-overlay.active { opacity: 1; visibility: visible; }
 
 .modal-box {
+    display: flex;
+    flex-direction: column;
     background: var(--card-bg);
-    border-radius: 16px;
+    border-radius: var(--radius-lg);
     width: min(480px, 100%);
-    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.2);
+    max-height: calc(100vh - 40px);
+    max-height: calc(100dvh - 40px);
+    overflow: hidden;
+    box-shadow: var(--shadow-modal);
     transform: translateY(10px);
     transition: transform 0.18s ease;
 }
@@ -1347,6 +1397,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex: 0 0 auto;
+    gap: 12px;
     padding: 18px 20px;
     border-bottom: 1px solid var(--border);
 }
@@ -1356,6 +1408,8 @@
     font-size: 16.5px;
     color: var(--accent);
     margin: 0;
+    min-width: 0;
+    line-height: 1.25;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -1364,6 +1418,7 @@
 .modal-header h3 i { color: var(--gold-dark); }
 
 .modal-header .close-btn {
+    flex: 0 0 auto;
     background: rgba(242, 193, 78, 0.12);
     color: var(--ink-soft);
 }
@@ -1373,7 +1428,16 @@
     color: var(--accent);
 }
 
-.modal-body { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.modal-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    gap: 14px;
+    padding: 20px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
 
 .modal-body label {
     display: flex;
@@ -1427,14 +1491,24 @@
     margin: 0;
 }
 
-.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 
 .modal-actions {
     display: flex;
+    position: sticky;
+    bottom: -20px;
+    z-index: 1;
+    align-items: center;
     justify-content: flex-end;
+    flex-wrap: wrap;
     gap: 10px;
-    margin-top: 4px;
+    margin: 4px -20px -20px;
+    padding: 14px 20px 20px;
+    border-top: 1px solid var(--border);
+    background: var(--card-bg);
 }
+
+.modal-actions > button { min-height: 42px; }
 
 .confirm-text { margin: 0 0 12px; font-size: 14.5px; }
 
@@ -1450,6 +1524,31 @@
 }
 
 .confirm-list i { color: var(--status-approved); margin-right: 8px; }
+
+@media (max-width: 640px) {
+    .modal-overlay { padding: 12px; }
+
+    .modal-box {
+        max-height: calc(100vh - 24px);
+        max-height: calc(100dvh - 24px);
+    }
+
+    .modal-header { padding: 16px; }
+    .modal-header h3 { font-size: 15.5px; }
+    .modal-body { gap: 12px; padding: 16px; }
+
+    .modal-actions {
+        bottom: -16px;
+        align-items: stretch;
+        flex-direction: column;
+        margin: 4px -16px -16px;
+        padding: 12px 16px 16px;
+    }
+
+    .modal-actions > button { width: 100%; justify-content: center; }
+    .modal-actions > .decision-action--modal { width: 100%; justify-items: stretch; }
+    .modal-actions > .decision-action--modal .decision-action__reason { text-align: left; }
+}
 
 /* ---------------- Pipeline tracker ----------------
    Five-phase progress strip on the review page. States:
@@ -2836,4 +2935,175 @@
 
     .applicant-review-page .requirements-table tbody td:last-child { border-bottom: 0; }
     .applicant-review-page .requirements-table .col-actions button { width: 100%; }
+}
+
+.applicant-review-page :is(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 3px solid var(--gold-dark);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 4px var(--focus-ring);
+}
+
+@page {
+    margin: 12mm;
+}
+
+@media print {
+    html,
+    body {
+        color-scheme: light;
+        margin: 0 !important;
+        background: #fff !important;
+        color: #111 !important;
+    }
+
+    .sidebar,
+    .sidebar-overlay,
+    .navbar,
+    .site-footer,
+    .overlay,
+    .details-panel,
+    .modal-overlay {
+        display: none !important;
+    }
+
+    .main-content {
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        overflow: visible !important;
+        background: #fff !important;
+        background-image: none !important;
+    }
+
+    .applicant-review-page {
+        width: 100% !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        color: #111 !important;
+        font: 10pt/1.4 Arial, sans-serif !important;
+    }
+
+    .applicant-review-page * {
+        color: #111 !important;
+        box-shadow: none !important;
+        text-shadow: none !important;
+    }
+
+    .applicant-review-page .applicant-summary,
+    .applicant-review-page .pipeline-tracker,
+    .applicant-review-page .pipeline-phase,
+    .applicant-review-page .pipeline-phase-heading,
+    .applicant-review-page .detail-section,
+    .applicant-review-page .table-card,
+    .applicant-review-page .offer-card,
+    .applicant-review-page .analysis-card,
+    .applicant-review-page .credential-combined,
+    .applicant-review-page .evaluation-card,
+    .applicant-review-page .evaluation-rating,
+    .applicant-review-page .hire-checklist-summary {
+        border-color: #888 !important;
+        border-radius: 3px !important;
+        background: #fff !important;
+    }
+
+    .applicant-review-page .pipeline-phase-heading {
+        border-left: 4px solid #555 !important;
+    }
+
+    .applicant-review-page .alert,
+    .applicant-review-page .badge,
+    .applicant-review-page .rec-badge,
+    .applicant-review-page .pipeline-phase-status,
+    .applicant-review-page .offer-expired-banner {
+        border-color: #777 !important;
+        background: #f2f2f2 !important;
+    }
+
+    .applicant-review-page .applicant-summary__avatar,
+    .applicant-review-page .pipeline-step-marker,
+    .applicant-review-page .offer-step__marker {
+        border-color: #555 !important;
+        background: #eee !important;
+    }
+
+    .applicant-review-page .pipeline-steps {
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+        overflow: visible !important;
+    }
+
+    .applicant-review-page .pipeline-step {
+        flex: 1 1 0 !important;
+    }
+
+    .applicant-review-page .pipeline-step::before,
+    .applicant-review-page .pipeline-step::after,
+    .applicant-review-page .offer-step::after {
+        background: #888 !important;
+    }
+
+    .applicant-review-page .progress-track,
+    .applicant-review-page .requirements-progress__track,
+    .applicant-review-page .hire-checklist-summary__track,
+    .applicant-review-page .evaluation-rating__meter > span,
+    .applicant-review-page .evaluation-average__meter {
+        background: #ddd !important;
+    }
+
+    .applicant-review-page .progress-fill,
+    .applicant-review-page .requirements-progress__track span,
+    .applicant-review-page .hire-checklist-summary__track span,
+    .applicant-review-page .evaluation-rating__meter > span.is-filled,
+    .applicant-review-page .evaluation-average__meter::before {
+        background: #444 !important;
+    }
+
+    .applicant-review-page button:not(.pipeline-step-button),
+    .applicant-review-page .decision-bar,
+    .applicant-review-page .col-actions {
+        display: none !important;
+    }
+
+    .applicant-review-page .table-scroll,
+    .applicant-review-page .requirements-table-scroll {
+        overflow: visible !important;
+    }
+
+    .applicant-review-page .requirements-table {
+        display: table !important;
+        width: 100% !important;
+        min-width: 0 !important;
+    }
+
+    .applicant-review-page .requirements-table thead { display: table-header-group !important; }
+    .applicant-review-page .requirements-table tbody { display: table-row-group !important; padding: 0 !important; }
+    .applicant-review-page .requirements-table tr { display: table-row !important; }
+    .applicant-review-page .requirements-table th,
+    .applicant-review-page .requirements-table td {
+        display: table-cell !important;
+        border-color: #aaa !important;
+        background: #fff !important;
+    }
+    .applicant-review-page .requirements-table td::before { content: none !important; }
+
+    .applicant-review-page .evaluation-card:not([open]) > .evaluation-card__body {
+        display: block !important;
+    }
+
+    .applicant-review-page .applicant-summary,
+    .applicant-review-page .pipeline-tracker,
+    .applicant-review-page .pipeline-phase-heading,
+    .applicant-review-page .round-timeline__item,
+    .applicant-review-page .evaluation-card,
+    .applicant-review-page .offer-card,
+    .applicant-review-page .requirements-table tr {
+        break-inside: avoid-page;
+    }
+
+    .applicant-review-page .pipeline-phase-heading,
+    .applicant-review-page .detail-section h3 {
+        break-after: avoid-page;
+    }
 }
