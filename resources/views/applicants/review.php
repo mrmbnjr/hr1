@@ -316,6 +316,105 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
     <?php endif; ?>
 
     <?php
+    $applicantName = trim((string) ($applicant['fullname'] ?? ''));
+    $applicantName = $applicantName !== '' ? $applicantName : 'Applicant';
+    $nameParts = preg_split('/\s+/u', $applicantName, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    $nameInitialParts = count($nameParts) > 1
+        ? [$nameParts[0], $nameParts[count($nameParts) - 1]]
+        : $nameParts;
+    $applicantInitials = '';
+    foreach ($nameInitialParts as $namePart) {
+        if (preg_match('/^\X/u', $namePart, $initialMatch) === 1) {
+            $initial = $initialMatch[0];
+            $applicantInitials .= function_exists('mb_strtoupper')
+                ? mb_strtoupper($initial, 'UTF-8')
+                : strtoupper($initial);
+        }
+    }
+    $applicantInitials = $applicantInitials !== '' ? $applicantInitials : 'A';
+
+    $appliedTimestamp = !empty($applicant['applied_at'])
+        ? strtotime((string) $applicant['applied_at'])
+        : false;
+    $appliedDate = $appliedTimestamp !== false
+        ? date('F d, Y', $appliedTimestamp)
+        : '—';
+    $applicantPosition = trim((string) ($applicant['position'] ?? ''));
+    $applicantEmail = trim((string) ($applicant['email'] ?? ''));
+    $applicantPhone = trim((string) ($applicant['phone'] ?? ''));
+    $aiScoreValue = $applicant['ai_score'] ?? null;
+    $hasAiScore = $aiScoreValue !== null && trim((string) $aiScoreValue) !== '';
+    $summaryAiScore = $hasAiScore
+        ? max(0, min(100, (float) $aiScoreValue))
+        : null;
+    $summaryAiScoreClass = $hasAiScore
+        ? 'tier-' . getMatchClass((int) round($summaryAiScore))
+        : 'tier-empty';
+    $summaryRecommendation = trim((string) ($applicant['recommendation'] ?? ''));
+    $summaryRecommendationClass = match ($summaryRecommendation) {
+        'Highly Recommended', 'Recommended' => 'rec-high',
+        'Consider' => 'rec-mid',
+        'Not Recommended' => 'rec-low',
+        default => 'rec-review',
+    };
+    if (!$hasAiScore) {
+        $summaryRecommendation = 'Not screened yet';
+        $summaryRecommendationClass = 'rec-review';
+    } elseif ($summaryRecommendation === '') {
+        $summaryRecommendation = 'No recommendation';
+    }
+    ?>
+
+    <section class="applicant-summary" aria-labelledby="applicant-summary-name">
+        <div class="applicant-summary__identity">
+            <div class="applicant-summary__avatar" aria-hidden="true">
+                <?= htmlspecialchars($applicantInitials) ?>
+            </div>
+            <div class="applicant-summary__primary">
+                <p class="applicant-summary__eyebrow">Applicant review</p>
+                <div class="applicant-summary__title-row">
+                    <h1 id="applicant-summary-name"><?= htmlspecialchars($applicantName) ?></h1>
+                    <span
+                        class="applicant-summary__score-ring <?= htmlspecialchars($summaryAiScoreClass) ?>"
+                        style="--score: <?= $hasAiScore ? number_format($summaryAiScore, 2, '.', '') : '0' ?>"
+                        role="img"
+                        aria-label="<?= $hasAiScore
+                            ? 'AI match score ' . number_format($summaryAiScore, 2) . ' percent'
+                            : 'AI screening not completed' ?>"
+                    >
+                        <span><?= $hasAiScore ? number_format($summaryAiScore, 0) . '%' : '—' ?></span>
+                    </span>
+                    <span class="rec-badge <?= htmlspecialchars($summaryRecommendationClass) ?>">
+                        <?= htmlspecialchars($summaryRecommendation) ?>
+                    </span>
+                </div>
+                <p class="applicant-summary__position">
+                    <i class="fa-solid fa-briefcase" aria-hidden="true"></i>
+                    <?= htmlspecialchars($applicantPosition !== '' ? $applicantPosition : 'Position not specified') ?>
+                </p>
+            </div>
+            <span class="badge <?= htmlspecialchars($currentStatusMeta['class']) ?>">
+                <?= htmlspecialchars($currentStatusMeta['label']) ?>
+            </span>
+        </div>
+
+        <dl class="applicant-summary__facts">
+            <div class="applicant-summary__fact">
+                <dt><i class="fa-regular fa-calendar" aria-hidden="true"></i> Applied</dt>
+                <dd><?= htmlspecialchars($appliedDate) ?></dd>
+            </div>
+            <div class="applicant-summary__fact">
+                <dt><i class="fa-regular fa-envelope" aria-hidden="true"></i> Email</dt>
+                <dd><?= htmlspecialchars($applicantEmail !== '' ? $applicantEmail : 'Not provided') ?></dd>
+            </div>
+            <div class="applicant-summary__fact">
+                <dt><i class="fa-solid fa-phone" aria-hidden="true"></i> Phone</dt>
+                <dd><?= htmlspecialchars($applicantPhone !== '' ? $applicantPhone : 'Not provided') ?></dd>
+            </div>
+        </dl>
+    </section>
+
+    <?php
     /*
      * Pipeline tracker: the five hiring phases, with the applicant's
      * current phase highlighted and the earlier ones checked.
@@ -354,18 +453,7 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
         <ol class="pipeline-steps" role="tablist" aria-label="Recruitment phases">
             <?php foreach ($pipelineSteps as $stepNumber => $step): ?>
                 <?php
-                if ($isRejectedApp) {
-                    $stepState = $stepNumber === $currentStep ? 'rejected' : 'dimmed';
-                } elseif (
-                    $stepNumber < $currentStep
-                    || $applicant['application_status'] === 'Hired'
-                ) {
-                    $stepState = 'completed';
-                } elseif ($stepNumber === $currentStep) {
-                    $stepState = 'current';
-                } else {
-                    $stepState = 'upcoming';
-                }
+                $stepState = $phaseStates[$stepNumber];
                 ?>
                 <li class="pipeline-step <?= $stepState ?>" role="presentation">
                     <button
@@ -389,26 +477,6 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
         <?php if ($isRejectedApp): ?>
             <p class="pipeline-rejected-note">This application is <?= strtolower(htmlspecialchars($applicant['application_status'])) ?>.</p>
         <?php endif; ?>
-    </section>
-
-    <!-- Application Information -->
-    <section class="detail-section">
-        <h3><i class="fa-solid fa-id-card"></i> Application Information</h3>
-        <div class="info-grid">
-            <?php
-            infoField('Applicant Name', $applicant['fullname']);
-            infoField('Email Address', $applicant['email']);
-            infoField('Phone Number', $applicant['phone']);
-            infoField('Applied Position', $applicant['position']);
-            infoField('Date Applied', date('F d, Y', strtotime($applicant['applied_at'])));
-            ?>
-            <div>
-                <span class="info-label">Application Status</span>
-                <span class="badge <?= htmlspecialchars($currentStatusMeta['class']) ?>">
-                    <?= htmlspecialchars($currentStatusMeta['label']) ?>
-                </span>
-            </div>
-        </div>
     </section>
 
     <div class="details-body">
@@ -761,34 +829,67 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
                             : 'No interview or assessment rounds have been scheduled.' ?>
                     </p>
                 <?php else: ?>
-                <div class="evaluation-list">
+                <div class="round-timeline">
                         <?php foreach ($interviews as $roundNumber => $round): ?>
                             <?php
+                            $roundTimestamp = !empty($round['interview_date'])
+                                ? strtotime((string) $round['interview_date'])
+                                : false;
+                            $interviewType = trim((string) ($round['interview_type'] ?? ''));
+                            $interviewTypeIcon = match (strtolower($interviewType)) {
+                                'phone' => 'fa-phone',
+                                'online', 'video', 'virtual' => 'fa-video',
+                                'face-to-face', 'in-person', 'in person', 'onsite', 'on-site' => 'fa-building',
+                                default => 'fa-clipboard-check',
+                            };
+                            $interviewerName = trim((string) ($round['interviewer_name'] ?? ''));
+                            $interviewerName = $interviewerName !== '' ? $interviewerName : 'Recruitment Team';
                             $resultClass = match ($round['result']) {
                                 'Passed' => 'badge-green',
                                 'Failed' => 'badge-red',
                                 default => 'badge-orange'
                             };
                             ?>
-                            <article class="evaluation-card">
-                                <div class="evaluation-head">
-                                    <strong>Round <?= (int) ($roundNumber + 1) ?> · <?= htmlspecialchars($round['round_type']) ?> (<?= htmlspecialchars($round['interview_type']) ?>)</strong>
-                                    <span class="badge <?= $resultClass ?>"><?= htmlspecialchars($round['result']) ?></span>
+                            <article class="round-timeline__item">
+                                <div class="round-timeline__date" aria-label="<?= $roundTimestamp !== false
+                                    ? date('F j, Y g:i A', $roundTimestamp)
+                                    : 'Interview date not set' ?>">
+                                    <span><?= $roundTimestamp !== false ? date('M', $roundTimestamp) : 'TBD' ?></span>
+                                    <strong><?= $roundTimestamp !== false ? date('d', $roundTimestamp) : '—' ?></strong>
+                                    <small><?= $roundTimestamp !== false ? date('g:i A', $roundTimestamp) : 'Time TBD' ?></small>
                                 </div>
-                                <div class="info-grid">
+                                <div class="round-timeline__content">
+                                    <span class="round-timeline__marker" aria-hidden="true">
+                                        <i class="fa-solid <?= $interviewTypeIcon ?>"></i>
+                                    </span>
+                                    <div class="round-timeline__header">
+                                        <div class="round-timeline__title">
+                                            <span>Round <?= (int) ($roundNumber + 1) ?></span>
+                                            <h4><?= htmlspecialchars((string) ($round['round_type'] ?? 'Interview')) ?></h4>
+                                        </div>
+                                    <span class="badge <?= $resultClass ?>"><?= htmlspecialchars($round['result']) ?></span>
+                                    </div>
+                                    <p class="round-timeline__interviewer">
+                                        <i class="fa-solid fa-user-tie" aria-hidden="true"></i>
+                                        <span><?= htmlspecialchars($interviewerName) ?></span>
+                                        <span class="round-timeline__type">
+                                            <i class="fa-solid <?= $interviewTypeIcon ?>" aria-hidden="true"></i>
+                                            <?= htmlspecialchars($interviewType !== '' ? $interviewType : 'Type not specified') ?>
+                                        </span>
+                                    </p>
+                                    <div class="info-grid">
                                     <?php
-                                    infoField('Date & Time', date('F d, Y g:i A', strtotime($round['interview_date'])));
-                                    infoField('Interviewer', $round['interviewer_name'] ?? 'Recruitment Team');
-                                    infoField('Location', $round['location'] ?? '');
+                                    if (!empty($round['location'])) infoField('Location', (string) $round['location']);
                                     if (!empty($round['latest_recommendation'])) infoField('Latest Recommendation', $round['latest_recommendation']);
                                     if (!empty($round['remarks'])) infoField('Notes', $round['remarks']);
                                     ?>
+                                    </div>
+                                    <?php if ($applicant['application_status'] === 'Interview' && $round['result'] === 'Pending' && (int) $round['interviewer_id'] === (int) Auth::userId()): ?>
+                                        <button type="button" class="btn-primary open-round-evaluation" data-interview-id="<?= (int) $round['interview_id'] ?>">
+                                            <i class="fa-solid fa-clipboard-check"></i> Evaluate This Round
+                                        </button>
+                                    <?php endif; ?>
                                 </div>
-                                <?php if ($applicant['application_status'] === 'Interview' && $round['result'] === 'Pending' && (int) $round['interviewer_id'] === (int) Auth::userId()): ?>
-                                    <button type="button" class="btn-primary open-round-evaluation" data-interview-id="<?= (int) $round['interview_id'] ?>">
-                                        <i class="fa-solid fa-clipboard-check"></i> Evaluate This Round
-                                    </button>
-                                <?php endif; ?>
                             </article>
                         <?php endforeach; ?>
                     </div>
@@ -801,9 +902,8 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
                     <div class="section-heading-copy">
                         <h3><i class="fa-solid fa-clipboard-list"></i> Round Evaluations</h3>
                         <p>
-                            Every round evaluation is kept in full - the latest is marked
-                            Current, but earlier scores stay visible before HR advances the
-                            applicant.
+                            The latest evaluation is marked Current and expanded. Earlier
+                            evaluations stay available to expand when you need them.
                         </p>
                     </div>
 
@@ -828,10 +928,20 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
                                 'Do Not Recommend'    => 'rec-low',
                                 default               => 'rec-review'
                             };
+                            $evaluationRatingValues = [];
+                            $evaluationRatingTotal = 0;
+                            foreach (PipelineService::RATING_CRITERIA as $criterionKey => $criterionLabel) {
+                                $ratingValue = max(0, min(5, (int) ($evaluation[$criterionKey] ?? 0)));
+                                $evaluationRatingValues[$criterionKey] = $ratingValue;
+                                $evaluationRatingTotal += $ratingValue;
+                            }
+                            $evaluationAverage = $evaluationRatingValues !== []
+                                ? $evaluationRatingTotal / count($evaluationRatingValues)
+                                : 0;
                             ?>
-                            <div class="evaluation-card<?= $isCurrentEvaluation ? ' current' : '' ?>">
-                                <div class="evaluation-head">
-                                    <div class="evaluation-head-left">
+                            <details class="evaluation-card<?= $isCurrentEvaluation ? ' current' : '' ?>"<?= $isCurrentEvaluation ? ' open' : '' ?>>
+                                <summary class="evaluation-head">
+                                    <span class="evaluation-head-left">
                                         <span class="evaluation-evaluator">
                                             <?= htmlspecialchars(($evaluation['round_type'] ?? 'Interview') . ' · ' . ($evaluation['interview_type'] ?? '') . ' · ' . date('M j, Y', strtotime($evaluation['interview_date']))) ?>
                                         </span>
@@ -844,19 +954,42 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
                                         <?php if ($isCurrentEvaluation): ?>
                                             <span class="badge badge-blue">Current</span>
                                         <?php endif; ?>
-                                    </div>
-                                    <span class="evaluation-date">
-                                        <?= date('F d, Y g:i A', strtotime((string) $evaluation['created_at'])) ?>
                                     </span>
-                                </div>
+                                    <span class="evaluation-summary-side">
+                                        <span class="evaluation-date">
+                                            <?= date('F d, Y g:i A', strtotime((string) $evaluation['created_at'])) ?>
+                                        </span>
+                                        <i class="fa-solid fa-chevron-down evaluation-toggle-icon" aria-hidden="true"></i>
+                                    </span>
+                                </summary>
 
+                                <div class="evaluation-card__body">
                                 <div class="evaluation-ratings">
                                     <?php foreach (PipelineService::RATING_CRITERIA as $criterionKey => $criterionLabel): ?>
                                         <div class="evaluation-rating">
-                                            <span class="match-label"><?= htmlspecialchars($criterionLabel) ?></span>
-                                            <span class="evaluation-score"><?= (int) $evaluation[$criterionKey] ?> / 5</span>
+                                            <?php $ratingValue = $evaluationRatingValues[$criterionKey]; ?>
+                                            <span class="evaluation-rating__head">
+                                                <span class="match-label"><?= htmlspecialchars($criterionLabel) ?></span>
+                                                <span class="evaluation-score"><?= $ratingValue ?>/5</span>
+                                            </span>
+                                            <span class="evaluation-rating__meter" role="img" aria-label="<?= htmlspecialchars($criterionLabel) ?>: <?= $ratingValue ?> out of 5">
+                                                <?php for ($segment = 1; $segment <= 5; $segment++): ?>
+                                                    <span class="<?= $segment <= $ratingValue ? 'is-filled' : '' ?>" aria-hidden="true"></span>
+                                                <?php endfor; ?>
+                                            </span>
                                         </div>
                                     <?php endforeach; ?>
+                                </div>
+
+                                <div class="evaluation-average">
+                                    <span>Average rating</span>
+                                    <strong><?= number_format($evaluationAverage, 1) ?>/5</strong>
+                                    <span
+                                        class="evaluation-average__meter"
+                                        style="--average-score: <?= number_format(($evaluationAverage / 5) * 100, 2, '.', '') ?>%"
+                                        role="img"
+                                        aria-label="Average rating <?= number_format($evaluationAverage, 1) ?> out of 5"
+                                    ></span>
                                 </div>
 
                                 <div class="evaluation-rec">
@@ -886,7 +1019,8 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
                                         <p class="remarks-text"><?= nl2br(htmlspecialchars((string) $evaluation['remarks'])) ?></p>
                                     </div>
                                 <?php endif; ?>
-                            </div>
+                                </div>
+                            </details>
                         <?php endforeach; ?>
                     </div>
                 <?php endif; ?>
