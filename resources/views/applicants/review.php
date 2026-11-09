@@ -1425,6 +1425,12 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
                             </button>
                         <?php endif; ?>
 
+                        <?php if ($offer !== null && $offer['status'] === 'Accepted' && $allPreEmploymentCleared): ?>
+                            <button type="button" class="btn-primary btn-block decision-bar__primary" id="proceedToHiringBtn">
+                                <i class="fa-solid fa-arrow-right"></i> Proceed
+                            </button>
+                        <?php endif; ?>
+
                         <button type="button" class="btn-outline btn-block decision-bar__reject rejectBtn" data-application-id="<?= (int) $applicant['application_id'] ?>" data-applicant-id="<?= (int) $applicant['applicant_id'] ?>">
                             <i class="fa-solid fa-user-xmark"></i> Reject / Record Withdrawal
                         </button>

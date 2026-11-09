@@ -45,6 +45,14 @@
         });
     });
 
+    const proceedToHiringBtn = document.getElementById('proceedToHiringBtn');
+    if (proceedToHiringBtn) {
+        proceedToHiringBtn.addEventListener('click', () => {
+            const hiringTab = document.getElementById('phase-tab-5');
+            if (hiringTab) activatePhase(hiringTab, true);
+        });
+    }
+
     const rows                = Array.from(document.querySelectorAll('#applicantTable tbody tr.applicant-row'));
     const searchInput         = document.getElementById('applicantSearch');
     const positionFilter      = document.getElementById('positionFilter');
