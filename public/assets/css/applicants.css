@@ -2545,6 +2545,10 @@
     font-family: var(--font-body);
 }
 
+.applicant-review-page .details-body {
+    padding: 0;
+}
+
 .applicant-review-page > .pipeline-tracker {
     margin: 0 0 18px;
     padding: 26px 28px;
