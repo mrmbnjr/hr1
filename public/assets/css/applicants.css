@@ -2637,6 +2637,19 @@
     font-weight: 800;
 }
 
+.applicant-review-page .pipeline-phase-heading.current {
+    border-left-color: var(--brand);
+}
+
+.applicant-review-page .pipeline-phase-heading.rejected {
+    border-left-color: var(--status-rejected);
+}
+
+.applicant-review-page .pipeline-phase-heading.upcoming,
+.applicant-review-page .pipeline-phase-heading.dimmed {
+    border-left-color: var(--border);
+}
+
 .applicant-review-page .pipeline-phase-heading.completed {
     border-left-color: var(--status-approved);
 }
