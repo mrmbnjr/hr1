@@ -49,7 +49,22 @@
     if (proceedToHiringBtn) {
         proceedToHiringBtn.addEventListener('click', () => {
             const hiringTab = document.getElementById('phase-tab-5');
-            if (hiringTab) activatePhase(hiringTab, true);
+            if (!hiringTab) return;
+
+            const offerStep = document.getElementById('phase-tab-4')?.closest('.pipeline-step');
+            const hiringStep = hiringTab.closest('.pipeline-step');
+
+            if (offerStep && hiringStep) {
+                offerStep.classList.remove('current');
+                offerStep.classList.add('completed');
+                const offerMarker = offerStep.querySelector('.pipeline-step-marker i');
+                if (offerMarker) offerMarker.className = 'fa-solid fa-check';
+
+                hiringStep.classList.remove('upcoming');
+                hiringStep.classList.add('current');
+            }
+
+            activatePhase(hiringTab, true);
         });
     }
 
