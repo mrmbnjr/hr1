@@ -518,6 +518,19 @@
     /* -------------------- Modals -------------------- */
 
     const modalTriggers = new Map();
+    const modalFocusableSelector = [
+        'a[href]',
+        'button:not([disabled])',
+        'input:not([disabled])',
+        'select:not([disabled])',
+        'textarea:not([disabled])',
+        '[tabindex]:not([tabindex="-1"])'
+    ].join(',');
+
+    function getModalFocusableElements(modal) {
+        return Array.from(modal.querySelectorAll(modalFocusableSelector))
+            .filter(element => element.offsetParent !== null || element === document.activeElement);
+    }
 
     function openModal(id, trigger = document.activeElement) {
         const modal = document.getElementById(id);
@@ -526,6 +539,7 @@
         modalTriggers.set(id, trigger && typeof trigger.focus === 'function' ? trigger : null);
         modal.setAttribute('aria-hidden', 'false');
         modal.classList.add('active');
+        document.body.classList.add('modal-open');
 
         const initialFocus = modal.querySelector('.close-btn')
             || modal.querySelector('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])');
@@ -542,6 +556,9 @@
         const trigger = modalTriggers.get(id);
         modalTriggers.delete(id);
         if (restoreFocus && trigger?.isConnected && !trigger.disabled) trigger.focus();
+        if (!document.querySelector('.modal-overlay.active')) {
+            document.body.classList.remove('modal-open');
+        }
     }
 
     function closeAllModals() {
@@ -554,13 +571,35 @@
     }
 
     document.addEventListener('keydown', event => {
-        if (event.key !== 'Escape') return;
         const openModals = document.querySelectorAll('.modal-overlay.active');
         const modal = openModals[openModals.length - 1];
         if (!modal) return;
 
-        event.preventDefault();
-        closeModal(modal.id);
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            closeModal(modal.id);
+            return;
+        }
+
+        if (event.key !== 'Tab') return;
+
+        const focusableElements = getModalFocusableElements(modal);
+        if (focusableElements.length === 0) {
+            event.preventDefault();
+            modal.querySelector('.close-btn')?.focus();
+            return;
+        }
+
+        const firstElement = focusableElements[0];
+        const lastElement = focusableElements[focusableElements.length - 1];
+
+        if (event.shiftKey && document.activeElement === firstElement) {
+            event.preventDefault();
+            lastElement.focus();
+        } else if (!event.shiftKey && document.activeElement === lastElement) {
+            event.preventDefault();
+            firstElement.focus();
+        }
     });
 
     document.querySelectorAll('[data-close]').forEach(btn => {

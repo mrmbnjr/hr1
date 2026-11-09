@@ -71,6 +71,17 @@ $statusMeta = [
 $currentStatusMeta = $statusMeta[$applicant['application_status']]
     ?? ["label" => (string) $applicant['application_status'], "class" => "badge-gray"];
 
+$statusIcons = [
+    "Submitted"    => "fa-file-arrow-up",
+    "Under Review" => "fa-magnifying-glass",
+    "Interview"    => "fa-calendar-days",
+    "Selection"    => "fa-clipboard-check",
+    "Offer"        => "fa-file-signature",
+    "Hired"        => "fa-user-check",
+    "Rejected"     => "fa-user-xmark",
+    "Withdrawn"    => "fa-arrow-right-from-bracket",
+];
+
 /** Renders a "label" + "value" pair for the info grids below. */
 function infoField(string $label, string $value, bool $fullWidth = false): void
 {
@@ -412,6 +423,7 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
                 </p>
             </div>
             <span class="badge <?= htmlspecialchars($currentStatusMeta['class']) ?>">
+                <i class="fa-solid <?= htmlspecialchars($statusIcons[$applicant['application_status']] ?? 'fa-circle-question') ?>" aria-hidden="true"></i>
                 <?= htmlspecialchars($currentStatusMeta['label']) ?>
             </span>
         </div>
@@ -423,11 +435,23 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
             </div>
             <div class="applicant-summary__fact">
                 <dt><i class="fa-regular fa-envelope" aria-hidden="true"></i> Email</dt>
-                <dd><?= htmlspecialchars($applicantEmail !== '' ? $applicantEmail : 'Not provided') ?></dd>
+                <dd>
+                    <?php if ($applicantEmail !== ''): ?>
+                        <a href="mailto:<?= htmlspecialchars($applicantEmail) ?>"><?= htmlspecialchars($applicantEmail) ?></a>
+                    <?php else: ?>
+                        Not provided
+                    <?php endif; ?>
+                </dd>
             </div>
             <div class="applicant-summary__fact">
                 <dt><i class="fa-solid fa-phone" aria-hidden="true"></i> Phone</dt>
-                <dd><?= htmlspecialchars($applicantPhone !== '' ? $applicantPhone : 'Not provided') ?></dd>
+                <dd>
+                    <?php if ($applicantPhone !== ''): ?>
+                        <a href="tel:<?= htmlspecialchars(preg_replace('/[^0-9+]/', '', $applicantPhone)) ?>"><?= htmlspecialchars($applicantPhone) ?></a>
+                    <?php else: ?>
+                        Not provided
+                    <?php endif; ?>
+                </dd>
             </div>
         </dl>
     </section>
@@ -492,6 +516,7 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
                 </li>
             <?php endforeach; ?>
         </ol>
+        <p class="pipeline-scroll-hint"><i class="fa-solid fa-arrows-left-right" aria-hidden="true"></i> Swipe to view all phases</p>
         <?php if ($isRejectedApp): ?>
             <p class="pipeline-rejected-note">This application is <?= strtolower(htmlspecialchars($applicant['application_status'])) ?>.</p>
         <?php endif; ?>
