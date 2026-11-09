@@ -29,6 +29,10 @@ $evaluations                    = $evaluations ?? [];
 $requirements                   = $requirements ?? [];
 $offer                          = $offer ?? null;
 $repeatableSelectionRequirements = $repeatableSelectionRequirements ?? [];
+$interviews                     = $interviews ?? [];
+$academicDocuments              = $academicDocuments ?? [];
+$managers                       = $managers ?? [];
+$allInterviewRoundsEvaluated    = $allInterviewRoundsEvaluated ?? false;
 
 if (!isset($_SESSION['user_id'])) {
     header("Location: " . url("?page=login"));
