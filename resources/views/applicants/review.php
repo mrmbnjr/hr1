@@ -490,6 +490,13 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
                 ? 'completed'
                 : ($stepNumber === $currentStep ? 'current' : 'upcoming'));
     }
+    $phaseLabels = [
+        'completed' => 'Completed',
+        'current' => 'In progress',
+        'upcoming' => 'Upcoming',
+        'dimmed' => 'Not reached',
+        'rejected' => $applicant['application_status'],
+    ];
     ?>
     <section class="detail-section pipeline-tracker" aria-label="Hiring pipeline progress">
         <ol class="pipeline-steps" role="tablist" aria-label="Recruitment phases">
@@ -529,7 +536,7 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
             <span>Phase 1</span>
             <h3>Application Review</h3>
             <p>Applicant details, submitted documents, and AI screening findings.</p>
-            <strong class="pipeline-phase-status"><?= htmlspecialchars(ucfirst($phaseStates[1])) ?></strong>
+            <strong class="pipeline-phase-status"><?= htmlspecialchars($phaseLabels[$phaseStates[1]]) ?></strong>
         </div>
 
         <!-- Applicant Achievements & Credentials -->
@@ -860,7 +867,7 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
             <span>Phase 2</span>
             <h3>Interview &amp; Assessment</h3>
             <p>Scheduled rounds, interviewer assignments, outcomes, and evaluations.</p>
-            <strong class="pipeline-phase-status"><?= htmlspecialchars(ucfirst($phaseStates[2])) ?></strong>
+            <strong class="pipeline-phase-status"><?= htmlspecialchars($phaseLabels[$phaseStates[2]]) ?></strong>
         </div>
 
         <!-- Round information remains visible throughout the application history. -->
@@ -1105,7 +1112,7 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
             <span>Phase 3</span>
             <h3>Final Selection &amp; Verification</h3>
             <p>Finalist credential, reference, and background check records.</p>
-            <strong class="pipeline-phase-status"><?= htmlspecialchars(ucfirst($phaseStates[3])) ?></strong>
+            <strong class="pipeline-phase-status"><?= htmlspecialchars($phaseLabels[$phaseStates[3]]) ?></strong>
         </div>
 
         <?php
@@ -1187,7 +1194,7 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
             <span>Phase 4</span>
             <h3>Job Offer &amp; Pre-employment</h3>
             <p>Offer terms and the pre-employment requirements recorded after acceptance.</p>
-            <strong class="pipeline-phase-status"><?= htmlspecialchars(ucfirst($phaseStates[4])) ?></strong>
+            <strong class="pipeline-phase-status"><?= htmlspecialchars($phaseLabels[$phaseStates[4]]) ?></strong>
         </div>
 
         <!-- Offer information remains visible after the offer phase. -->
@@ -1446,7 +1453,7 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
             <span>Phase 5</span>
             <h3>Hiring Confirmation</h3>
             <p>Final hire decision and the start date recorded for the employee.</p>
-            <strong class="pipeline-phase-status"><?= htmlspecialchars(ucfirst($phaseStates[5])) ?></strong>
+            <strong class="pipeline-phase-status"><?= htmlspecialchars($phaseLabels[$phaseStates[5]]) ?></strong>
         </div>
 
         <section class="detail-section">
