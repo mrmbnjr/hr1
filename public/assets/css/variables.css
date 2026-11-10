@@ -128,6 +128,12 @@
   --purple: #6d28d9;
   --teal: #0f766e;
 
+  /* Recruitment stage accents shared by applicant list and review. */
+  --stage-interview: #858957;
+  --stage-selection: #d5a36d;
+  --stage-offer: #c99761;
+  --stage-hired: #8a8b53;
+
   --success-bg: color-mix(in srgb, var(--success) var(--tone-bg-strength), transparent);
   --warning-bg: color-mix(in srgb, var(--warning) var(--tone-bg-strength), transparent);
   --danger-bg:  color-mix(in srgb, var(--danger)  var(--tone-bg-strength), transparent);

@@ -225,7 +225,7 @@
 /* ==========================================================
    BUTTONS
    ONE definition. Variants only change --btn-* variables.
-   .btn-sm (or .btn-review / .btn-outline) = compact size.
+   .btn-sm and .btn-review = compact size.
 ========================================================== */
 
 .btn-primary,
@@ -340,8 +340,7 @@
 
 /* Sizes */
 .btn-sm,
-.btn-review,
-.btn-outline {
+.btn-review {
     min-width: 0;
     height: 34px;
     padding: 0 14px;

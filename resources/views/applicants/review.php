@@ -565,7 +565,7 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
                         id="evaluateAcademicDocumentBtn"
                         data-application-id="<?= (int) $applicant['application_id'] ?>"
                     >
-                        <i class="fa-solid fa-shield-check"></i>
+                        <i class="fa-solid fa-clipboard-check"></i>
                         Assess All Credentials
                     </button>
                 <?php endif; ?>
