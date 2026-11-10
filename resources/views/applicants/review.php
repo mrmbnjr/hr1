@@ -547,28 +547,30 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
         <section class="detail-section credential-section">
             <div class="ai-actions">
                 <div class="section-heading-copy">
-                    <h3>
-                        <i class="fa-solid fa-award"></i>
-                        Achievements &amp; Credentials
-                    </h3>
+                    <div class="credential-heading-row">
+                        <h3>
+                            <i class="fa-solid fa-award"></i>
+                            Achievements &amp; Credentials
+                        </h3>
+
+                        <?php if (!empty($academicDocuments)): ?>
+                            <button
+                                type="button"
+                                class="btn-primary"
+                                id="evaluateAcademicDocumentBtn"
+                                data-application-id="<?= (int) $applicant['application_id'] ?>"
+                            >
+                                <i class="fa-solid fa-clipboard-check"></i>
+                                Assess All Credentials
+                            </button>
+                        <?php endif; ?>
+                    </div>
                     <p>
                         Every certificate, diploma, and transcript the applicant submitted is
                         assessed together as one set. The values below are combined across all
                         documents, with the file each one came from.
                     </p>
                 </div>
-
-                <?php if (!empty($academicDocuments)): ?>
-                    <button
-                        type="button"
-                        class="btn-primary"
-                        id="evaluateAcademicDocumentBtn"
-                        data-application-id="<?= (int) $applicant['application_id'] ?>"
-                    >
-                        <i class="fa-solid fa-clipboard-check"></i>
-                        Assess All Credentials
-                    </button>
-                <?php endif; ?>
             </div>
 
             <?php if (!empty($academicDocuments)): ?>
