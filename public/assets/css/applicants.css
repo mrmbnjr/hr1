@@ -1873,6 +1873,11 @@
 
 .evaluation-card__body { padding: 16px 18px; }
 
+.applicant-review-page .evaluation-card__body > .analysis-card + .analysis-card,
+.applicant-review-page .evaluation-card__body > .analysis-card + .remarks-box {
+    margin-top: 12px;
+}
+
 .evaluation-summary-side {
     display: inline-flex;
     align-items: center;
