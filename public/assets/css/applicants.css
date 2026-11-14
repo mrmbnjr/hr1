@@ -3170,14 +3170,14 @@
     border: 0;
     background: transparent;
 }
-.applicant-review-page .credential-section .section-heading-copy { flex: 1 1 100%; }
-.applicant-review-page .credential-heading-row {
+.applicant-review-page .section-heading-copy { flex: 1 1 100%; }
+.applicant-review-page .section-heading-row {
     display: flex;
     align-items: center;
     gap: 12px;
     flex-wrap: wrap;
 }
-.applicant-review-page .credential-heading-row > .btn-primary {
+.applicant-review-page .section-heading-row > .btn-primary {
     flex: 0 0 auto;
     margin-left: auto;
 }

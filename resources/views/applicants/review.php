@@ -547,7 +547,7 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
         <section class="detail-section credential-section">
             <div class="ai-actions">
                 <div class="section-heading-copy">
-                    <div class="credential-heading-row">
+                    <div class="section-heading-row">
                         <h3>
                             <i class="fa-solid fa-award"></i>
                             Achievements &amp; Credentials
@@ -752,11 +752,20 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
         <!-- AI Screening -->
         <section class="detail-section">
             <div class="ai-actions">
-                <h3><i class="fa-solid fa-robot"></i> AI Screening Results</h3>
-                <button type="button" class="btn-primary" id="evaluateResumeBtn" data-application-id="<?= (int) $applicant['application_id'] ?>">
-                    <i class="fa-solid fa-robot"></i>
-                    <?= !empty($applicant['ai_score']) ? 'Re-run AI Screening' : 'Evaluate Resume' ?>
-                </button>
+                <div class="section-heading-copy">
+                    <div class="section-heading-row">
+                        <h3><i class="fa-solid fa-robot"></i> AI Screening Results</h3>
+                        <button type="button" class="btn-primary" id="evaluateResumeBtn" data-application-id="<?= (int) $applicant['application_id'] ?>">
+                            <i class="fa-solid fa-robot"></i>
+                            <?= !empty($applicant['ai_score']) ? 'Re-run AI Screening' : 'Evaluate Resume' ?>
+                        </button>
+                    </div>
+                    <p>
+                        AI screening compares the applicant's resume with the position requirements.
+                        Use these results as decision-support information; they do not determine the
+                        hiring outcome.
+                    </p>
+                </div>
             </div>
 
             <div class="resume-row document-file-row">
