@@ -1005,7 +1005,8 @@
 
 /* Combined assessment card */
 
-.credential-combined {
+.credential-combined,
+.ai-screening-results {
     padding: 20px;
     background: var(--card-bg);
     border: 1px solid var(--border);
@@ -3237,7 +3238,7 @@
 }
 
 /* ---------- TIER 3: tinted tiles ---------- */
-.applicant-review-page :is(.analysis-card, .credential-combined, .offer-card, .hire-checklist-summary) {
+.applicant-review-page :is(.analysis-card, .credential-combined, .ai-screening-results, .offer-card, .hire-checklist-summary) {
     --tile: var(--gold-dark);
     border: 2px solid color-mix(in srgb, var(--tile) 55%, var(--border));
     border-radius: 14px;

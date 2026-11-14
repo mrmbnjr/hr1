@@ -805,58 +805,60 @@ function requirementsTable(array $stageRequirements, bool $showActions): void
             ];
             ?>
 
-            <div class="ai-score-row">
-                <div class="ai-score-circle" style="--score: <?= number_format($score, 2, '.', '') ?>;">
-                    <span><?= number_format($score, 2) ?>%</span>
-                </div>
-                <div class="ai-recommendation">
-                    <span class="info-label">Recommendation</span>
-                    <span class="rec-badge"><?= htmlspecialchars($applicant['recommendation']) ?></span>
-                </div>
-            </div>
-
-            <div class="match-bars">
-                <?php foreach ($matchRows as $label => $value): ?>
-                    <div class="match-row">
-                        <span class="match-label"><?= htmlspecialchars($label) ?></span>
-                        <div
-                            class="progress-track"
-                            role="progressbar"
-                            aria-label="<?= htmlspecialchars($label) ?>"
-                            aria-valuemin="0"
-                            aria-valuemax="100"
-                            aria-valuenow="<?= number_format($value, 2, '.', '') ?>"
-                            aria-valuetext="<?= htmlspecialchars($label) ?>: <?= number_format($value, 2) ?>%"
-                        >
-                            <div class="progress-fill" style="width:<?= number_format($value, 2) ?>%"></div>
-                        </div>
-                        <span class="match-value"><?= number_format($value, 2) ?>%</span>
+            <div class="ai-screening-results">
+                <div class="ai-score-row">
+                    <div class="ai-score-circle" style="--score: <?= number_format($score, 2, '.', '') ?>;">
+                        <span><?= number_format($score, 2) ?>%</span>
                     </div>
-                <?php endforeach; ?>
-            </div>
-
-            <div class="ai-analysis-grid">
-                <div class="analysis-card">
-                    <h4><i class="fa-solid fa-circle-check"></i> Key Strengths</h4>
-                    <ul>
-                        <?php foreach ($strengths as $item): ?>
-                            <li><?= htmlspecialchars($item) ?></li>
-                        <?php endforeach; ?>
-                    </ul>
+                    <div class="ai-recommendation">
+                        <span class="info-label">Recommendation</span>
+                        <span class="rec-badge"><?= htmlspecialchars($applicant['recommendation']) ?></span>
+                    </div>
                 </div>
-                <div class="analysis-card">
-                    <h4><i class="fa-solid fa-triangle-exclamation"></i> Areas for Review</h4>
-                    <ul>
-                        <?php foreach ($concerns as $item): ?>
-                            <li><?= htmlspecialchars($item) ?></li>
-                        <?php endforeach; ?>
-                    </ul>
-                </div>
-            </div>
 
-            <div class="ai-summary">
-                <span class="info-label">AI Summary</span>
-                <p><?= htmlspecialchars($summary) ?></p>
+                <div class="match-bars">
+                    <?php foreach ($matchRows as $label => $value): ?>
+                        <div class="match-row">
+                            <span class="match-label"><?= htmlspecialchars($label) ?></span>
+                            <div
+                                class="progress-track"
+                                role="progressbar"
+                                aria-label="<?= htmlspecialchars($label) ?>"
+                                aria-valuemin="0"
+                                aria-valuemax="100"
+                                aria-valuenow="<?= number_format($value, 2, '.', '') ?>"
+                                aria-valuetext="<?= htmlspecialchars($label) ?>: <?= number_format($value, 2) ?>%"
+                            >
+                                <div class="progress-fill" style="width:<?= number_format($value, 2) ?>%"></div>
+                            </div>
+                            <span class="match-value"><?= number_format($value, 2) ?>%</span>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+
+                <div class="ai-analysis-grid">
+                    <div class="analysis-card">
+                        <h4><i class="fa-solid fa-circle-check"></i> Key Strengths</h4>
+                        <ul>
+                            <?php foreach ($strengths as $item): ?>
+                                <li><?= htmlspecialchars($item) ?></li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </div>
+                    <div class="analysis-card">
+                        <h4><i class="fa-solid fa-triangle-exclamation"></i> Areas for Review</h4>
+                        <ul>
+                            <?php foreach ($concerns as $item): ?>
+                                <li><?= htmlspecialchars($item) ?></li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="ai-summary">
+                    <span class="info-label">AI Summary</span>
+                    <p><?= htmlspecialchars($summary) ?></p>
+                </div>
             </div>
         </section>
 
