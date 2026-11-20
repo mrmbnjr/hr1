@@ -463,9 +463,10 @@ $statCards = [
     <section class="dashboard-card activity-card">
         <div class="card-header">
             <div>
-                <h2>Total Activities</h2>
-                <p>Recent HR system activities and performance</p>
+                <h2>Activity</h2>
+                <p>Recent activity and key HR metrics at a glance.</p>
             </div>
+            <span class="activity-period">This period</span>
         </div>
         <div class="activity-content">
             <div class="activity-list">
@@ -508,22 +509,22 @@ $statCards = [
             $requestStatusColors = [
                 'Pending' => '#7f1d1d',
                 'Approved' => '#d8a12e',
-                'Rejected' => '#c9823b',
                 'Completed' => '#a66a2c',
+                'Rejected' => '#c9823b',
             ];
-            $requestDonutTotal = array_sum($requestStatusCounts);
-            $requestDonutStops = [];
-            $requestDonutOffset = 0;
+            $requestStatusTotal = array_sum($requestStatusCounts);
+            $requestStatusStops = [];
+            $requestStatusOffset = 0;
             foreach ($requestStatusColors as $status => $color) {
-                $segment = $requestDonutTotal > 0
-                    ? (($requestStatusCounts[$status] ?? 0) / $requestDonutTotal) * 100
+                $segment = $requestStatusTotal > 0
+                    ? (($requestStatusCounts[$status] ?? 0) / $requestStatusTotal) * 100
                     : 0;
-                $requestDonutStops[] = $color . ' ' . $requestDonutOffset . '% ' . ($requestDonutOffset + $segment) . '%';
-                $requestDonutOffset += $segment;
+                $requestStatusStops[] = $color . ' ' . $requestStatusOffset . '% ' . ($requestStatusOffset + $segment) . '%';
+                $requestStatusOffset += $segment;
             }
-            $requestDonutBackground = $requestDonutTotal > 0
-                ? 'conic-gradient(' . implode(', ', $requestDonutStops) . ')'
-                : 'conic-gradient(var(--surface-muted) 0% 100%)';
+            $requestStatusBackground = $requestStatusTotal > 0
+                ? 'linear-gradient(to right, ' . implode(', ', $requestStatusStops) . ')'
+                : 'var(--surface-muted)';
             $postingTrend = array_map('intval', $activityAnalytics['posting_trend'] ?? array_fill(0, 6, 0));
             $applicationTrend = array_map('intval', $activityAnalytics['application_trend'] ?? [0]);
             $sparklinePoints = static function (array $values): string {
@@ -553,10 +554,9 @@ $statCards = [
                     <div class="analytics-tile">
                         <div class="analytics-tile-top">
                             <span class="analytics-tile-icon"><i class="fa-solid fa-briefcase" aria-hidden="true"></i></span>
-                            <span class="analytics-change">Open</span>
+                            <span class="analytics-tile-label">Job posts</span>
+                            <span class="analytics-change"><?= number_format((int) ($stats['postings'] ?? 0)) ?> Open</span>
                         </div>
-                        <span class="analytics-tile-label">Job posts</span>
-                        <strong><?= number_format((int) ($stats['postings'] ?? 0)) ?></strong>
                         <?php $postingMaximum = $postingTrend ? max($postingTrend) : 0; ?>
                         <div class="analytics-spark bars" aria-hidden="true">
                             <?php foreach ($postingTrend as $count): ?>
@@ -567,10 +567,9 @@ $statCards = [
                     <div class="analytics-tile">
                         <div class="analytics-tile-top">
                             <span class="analytics-tile-icon"><i class="fa-solid fa-wifi" aria-hidden="true"></i></span>
-                            <span class="analytics-change positive">Active</span>
+                            <span class="analytics-tile-label">Users logged in</span>
+                            <span class="analytics-change positive"><?= number_format((int) $activityAnalytics['logged_in_users']) ?> Active</span>
                         </div>
-                        <span class="analytics-tile-label">Users logged in</span>
-                        <strong><?= number_format((int) $activityAnalytics['logged_in_users']) ?></strong>
                         <?php
                         $activeUsers = (int) ($activityAnalytics['active_users'] ?? 0);
                         $loggedInShare = $activeUsers > 0
@@ -582,10 +581,9 @@ $statCards = [
                     <div class="analytics-tile">
                         <div class="analytics-tile-top">
                             <span class="analytics-tile-icon"><i class="fa-solid fa-file-lines" aria-hidden="true"></i></span>
-                            <span class="analytics-change positive">This month</span>
+                            <span class="analytics-tile-label">Applications</span>
+                            <span class="analytics-change positive"><?= number_format((int) $activityAnalytics['applications_month']) ?> This month</span>
                         </div>
-                        <span class="analytics-tile-label">Applications</span>
-                        <strong><?= number_format((int) $activityAnalytics['applications_month']) ?></strong>
                         <div class="analytics-spark line" aria-hidden="true">
                             <svg viewBox="0 0 120 30" preserveAspectRatio="none"><polyline points="<?= htmlspecialchars($sparklinePoints($applicationTrend), ENT_QUOTES, 'UTF-8') ?>"></polyline></svg>
                         </div>
@@ -593,12 +591,10 @@ $statCards = [
                     <div class="analytics-tile request-tile">
                         <div class="analytics-tile-top">
                             <span class="analytics-tile-icon"><i class="fa-solid fa-file-circle-check" aria-hidden="true"></i></span>
-                            <span class="analytics-change"><?= number_format((int) $activityAnalytics['pending_requests']) ?> pending</span>
+                            <span class="analytics-tile-label">Requests</span>
+                            <span class="analytics-change"><?= number_format((int) $activityAnalytics['requests_total']) ?> total</span>
                         </div>
-                        <span class="analytics-tile-label">Requests</span>
-                        <strong><?= number_format((int) $activityAnalytics['requests_total']) ?></strong>
                         <div class="analytics-request-breakdown">
-                            <div class="analytics-request-donut" role="img" aria-label="Request status distribution" style="background: <?= htmlspecialchars($requestDonutBackground, ENT_QUOTES, 'UTF-8') ?>"></div>
                             <ul class="analytics-request-legend">
                                 <?php foreach ($requestStatusColors as $status => $color): ?>
                                     <li>
@@ -608,6 +604,7 @@ $statCards = [
                                     </li>
                                 <?php endforeach; ?>
                             </ul>
+                            <div class="analytics-request-stack" role="img" aria-label="Request status distribution" style="background: <?= htmlspecialchars($requestStatusBackground, ENT_QUOTES, 'UTF-8') ?>"></div>
                         </div>
                     </div>
                 </div>
