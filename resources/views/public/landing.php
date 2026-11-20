@@ -123,7 +123,7 @@ $portalServices = [
             <a href="#home" class="lp-nav__link is-active">Home</a>
             <a href="#opportunities" class="lp-nav__link">Open roles</a>
             <a href="#careers" class="lp-nav__link">Hiring process</a>
-            <a href="#portal" class="lp-nav__link">MMS portal</a>
+            <a href="#portal" class="lp-nav__link">Employee Portal</a>
             <a href="<?= $e($careersUrl) ?>" class="lp-nav__link">All opportunities</a>
             <a href="<?= $e($loginUrl) ?>" class="lp-btn lp-btn--dark lp-btn--sm lp-nav__login">
                 <i class="fa-solid fa-arrow-right-to-bracket" aria-hidden="true"></i> Login Now
