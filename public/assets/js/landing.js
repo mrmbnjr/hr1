@@ -41,9 +41,31 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    /* ---------- Header background on scroll ---------- */
+    /* ---------- Header background & show/hide on scroll ---------- */
+    var lastScrollY = Math.max(window.scrollY || window.pageYOffset || 0, 0);
+    var navThreshold = 80;
+    var scrollDelta = 6;
+
     function onScroll() {
-        if (nav) nav.classList.toggle('is-scrolled', window.scrollY > 8);
+        if (!nav) return;
+        var currentY = Math.max(window.scrollY || window.pageYOffset || 0, 0);
+        nav.classList.toggle('is-scrolled', currentY > 8);
+
+        if (currentY <= navThreshold || (menu && menu.classList.contains('is-open'))) {
+            nav.classList.remove('is-hidden');
+            lastScrollY = currentY;
+            return;
+        }
+
+        var diff = currentY - lastScrollY;
+        if (Math.abs(diff) < scrollDelta) return;
+
+        if (diff > 0) {
+            nav.classList.add('is-hidden');
+        } else {
+            nav.classList.remove('is-hidden');
+        }
+        lastScrollY = currentY;
     }
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });

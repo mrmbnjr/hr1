@@ -22,11 +22,12 @@
     --lp-nav-h: 72px;
 
     margin: 0;
+    height: auto;
     font-family: 'Nunito', sans-serif;
     color: var(--lp-ink);
     background: var(--lp-cream);
     line-height: 1.6;
-    overflow-x: hidden;
+    overflow-x: clip;
 }
 .lp-body h1, .lp-body h2, .lp-body h3 { font-family: 'Baloo 2', sans-serif; line-height: 1.2; margin: 0; color: var(--lp-ink); }
 .lp-body a { color: inherit; text-decoration: none; }
@@ -34,7 +35,7 @@
 .lp-body p { margin: 0; }
 .lp-container { width: min(1120px, 100% - 2 * var(--lp-s2)); margin-inline: auto; }
 html { scroll-behavior: smooth; scroll-padding-top: calc(var(--lp-nav-h, 72px) + 8px); }
-html.lp-page { scrollbar-width: none; -ms-overflow-style: none; }
+html.lp-page { height: auto; scrollbar-width: none; -ms-overflow-style: none; }
 html.lp-page::-webkit-scrollbar { width: 0; height: 0; }
 
 .lp-skip { position: absolute; left: var(--lp-s2); top: -64px; z-index: 100; background: var(--maroon, #7b1e2b); color: #fff; padding: var(--lp-s1) var(--lp-s2); border-radius: var(--radius, 10px); font-weight: 700; transition: top .2s; }
@@ -70,8 +71,9 @@ html.lp-page::-webkit-scrollbar { width: 0; height: 0; }
 .lp-link:hover i { transform: translateX(3px); }
 
 /* ---------- Navigation ---------- */
-.lp-nav { position: sticky; top: 0; z-index: 50; background: transparent; border-bottom: 1px solid transparent; transition: background .25s, border-color .25s, box-shadow .25s, backdrop-filter .25s; }
+.lp-nav { position: sticky; top: 0; z-index: 50; background: transparent; border-bottom: 1px solid transparent; transition: transform .28s ease, background .25s, border-color .25s, box-shadow .25s, backdrop-filter .25s; will-change: transform; }
 .lp-nav.is-scrolled { background: rgba(255, 253, 248, .92); backdrop-filter: saturate(1.4) blur(10px); -webkit-backdrop-filter: saturate(1.4) blur(10px); border-bottom-color: var(--lp-border); box-shadow: 0 4px 16px rgba(90, 20, 32, .07); }
+.lp-nav.is-hidden { transform: translateY(-100%); pointer-events: none; }
 .lp-nav__inner { display: flex; align-items: center; justify-content: space-between; min-height: var(--lp-nav-h); transition: min-height .25s; }
 .lp-nav.is-scrolled .lp-nav__inner { min-height: 64px; }
 .lp-brand { display: inline-flex; align-items: center; gap: 12px; }
