@@ -27,6 +27,54 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 });
 
+// Animate the onboarding sidebar submenu without losing native details behavior.
+document.addEventListener("DOMContentLoaded", () => {
+    const submenu = document.getElementById("onboardingSubmenu");
+
+    if (!submenu) {
+        return;
+    }
+
+    const toggle = submenu.querySelector("summary");
+
+    if (!toggle) {
+        return;
+    }
+
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const animationDuration = reducedMotion ? 0 : 240;
+    let closeTimer = null;
+
+    toggle.addEventListener("click", (event) => {
+        event.preventDefault();
+
+        if (closeTimer !== null) {
+            window.clearTimeout(closeTimer);
+            closeTimer = null;
+        }
+
+        if (submenu.open) {
+            submenu.classList.remove("is-opening");
+            submenu.classList.add("is-closing");
+
+            closeTimer = window.setTimeout(() => {
+                submenu.removeAttribute("open");
+                submenu.classList.remove("is-closing");
+                closeTimer = null;
+            }, animationDuration);
+
+            return;
+        }
+
+        submenu.classList.add("is-opening");
+        submenu.setAttribute("open", "");
+
+        window.setTimeout(() => {
+            submenu.classList.remove("is-opening");
+        }, animationDuration);
+    });
+});
+
 // Search only pages currently available in the role-filtered sidebar.
 document.addEventListener("DOMContentLoaded", () => {
     const form = document.querySelector(".navbar-search");
