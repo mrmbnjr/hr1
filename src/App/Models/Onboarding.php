@@ -99,12 +99,15 @@ class Onboarding
 
                 /* Organization */
                 d.department_name,
-                p.position_name AS job_title
+                COALESCE(jp.title, p.position_name) AS job_title
 
             FROM onboarding o
 
             LEFT JOIN applications app
                 ON o.application_id = app.application_id
+
+            LEFT JOIN job_postings jp
+                ON app.posting_id = jp.posting_id
 
             LEFT JOIN applicants a
                 ON app.applicant_id = a.applicant_id
@@ -137,15 +140,18 @@ class Onboarding
                 ? $this->getDocumentProgress($onboardingId)
                 : [
                     'total' => 0,
-                    'approved' => 0,
-                    'accepted' => 0,
+                    'requested' => 0,
                     'submitted' => 0,
-                    'pending' => 0,
+                    'approved' => 0,
+                    'rejected' => 0,
+                    'overdue' => 0,
+                    'to_review' => 0,
                 ];
 
             $employee['current_phase'] = $this->resolveCurrentPhase($phases);
             $employee['documents_total'] = (int) ($documentProgress['total'] ?? 0);
-            $employee['documents_submitted'] = (int) ($documentProgress['submitted'] ?? 0);
+            $employee['documents_approved'] = (int) ($documentProgress['approved'] ?? 0);
+            $employee['documents_to_review'] = (int) ($documentProgress['to_review'] ?? 0);
             $employee['progress'] = $onboardingId > 0
                 ? $this->calculateProgressFromPhases($onboardingId)
                 : 0;
@@ -308,71 +314,21 @@ class Onboarding
     {
         $stmt = $this->db->prepare("
             SELECT
-
                 COUNT(*) AS total,
 
-                COALESCE(
-                    SUM(
-                        CASE
-                            WHEN status = 'Approved'
-                            THEN 1
-                            ELSE 0
-                        END
-                    ),
-                    0
-                ) AS approved,
+                COALESCE(SUM(status = 'Requested'), 0) AS requested,
+                COALESCE(SUM(status = 'Submitted'), 0) AS submitted,
+                COALESCE(SUM(status = 'Approved'), 0) AS approved,
+                COALESCE(SUM(status = 'Rejected'), 0) AS rejected,
 
-                /* Approval is the accepted final state. */
                 COALESCE(
                     SUM(
-                        CASE
-                            WHEN status = 'Approved'
-                            THEN 1
-                            ELSE 0
-                        END
+                        status IN ('Requested', 'Rejected')
+                        AND due_date IS NOT NULL
+                        AND due_date < CURDATE()
                     ),
                     0
-                ) AS accepted,
-
-                /*
-                 * Submitted = the employee has responded. A still-pending
-                 * row counts once submitted_at is stamped.
-                 */
-                COALESCE(
-                    SUM(
-                        CASE
-                            WHEN status = 'Approved'
-                              OR (status = 'Pending' AND submitted_at IS NOT NULL)
-                            THEN 1
-                            ELSE 0
-                        END
-                    ),
-                    0
-                ) AS submitted,
-
-                /* Pending = not yet settled (submitted or not). */
-                COALESCE(
-                    SUM(
-                        CASE
-                            WHEN status = 'Pending'
-                            THEN 1
-                            ELSE 0
-                        END
-                    ),
-                    0
-                ) AS pending,
-
-                /* Rejected = not accepted; returned to the employee. */
-                COALESCE(
-                    SUM(
-                        CASE
-                            WHEN status = 'Rejected'
-                            THEN 1
-                            ELSE 0
-                        END
-                    ),
-                    0
-                ) AS rejected
+                ) AS overdue
 
             FROM onboarding_documents
 
@@ -383,15 +339,24 @@ class Onboarding
             $onboardingId
         ]);
 
-        $result = $stmt->fetch(PDO::FETCH_ASSOC);
+        $result = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+
+        $requested = (int) ($result['requested'] ?? 0);
+        $submitted = (int) ($result['submitted'] ?? 0);
+        $approved = (int) ($result['approved'] ?? 0);
+        $rejected = (int) ($result['rejected'] ?? 0);
 
         return [
             'total' => (int) ($result['total'] ?? 0),
-            'approved' => (int) ($result['approved'] ?? 0),
-            'accepted' => (int) ($result['accepted'] ?? 0),
-            'submitted' => (int) ($result['submitted'] ?? 0),
-            'pending' => (int) ($result['pending'] ?? 0),
-            'rejected' => (int) ($result['rejected'] ?? 0)
+            'requested' => $requested,
+            'submitted' => $submitted,
+            'approved' => $approved,
+            'rejected' => $rejected,
+            'overdue' => (int) ($result['overdue'] ?? 0),
+
+            /* Compatibility aliases for existing list consumers. */
+            'pending' => $requested + $submitted,
+            'to_review' => $submitted
         ];
     }
 
@@ -410,7 +375,8 @@ class Onboarding
         string $actionType = 'document',
         string $priority = 'Normal',
         ?string $dueDate = null,
-        ?int $assignedBy = null
+        ?int $assignedBy = null,
+        string $actor = 'System'
     ): array {
 
         $documentName = trim($documentName);
@@ -479,7 +445,7 @@ class Onboarding
             FROM onboarding_documents
             WHERE onboarding_id = ?
             AND document_name = ?
-            AND status IN ('Pending', 'Approved')
+            AND status IN ('Requested', 'Submitted', 'Approved')
             LIMIT 1
         ");
 
@@ -529,7 +495,7 @@ class Onboarding
                     :priority,
                     :due_date,
                     :assigned_by,
-                    'Pending'
+                    'Requested'
                 )
             ");
 
@@ -571,6 +537,14 @@ class Onboarding
                 'message' => 'Database error: ' . $e->getMessage()
             ];
         }
+
+        $this->logActivity(
+            $onboardingId,
+            (int) $this->db->lastInsertId(),
+            $actor,
+            'Requested',
+            'Requested "' . $documentName . '".'
+        );
 
 
         /*
@@ -641,7 +615,8 @@ class Onboarding
         ?string $requestType = null,
         string $actionType = 'document',
         string $priority = 'Normal',
-        ?string $dueDate = null
+        ?string $dueDate = null,
+        string $actor = 'System'
     ): array {
         $documentName = trim($documentName);
         $instruction = trim($instruction);
@@ -693,7 +668,7 @@ class Onboarding
         }
 
         $stmt = $this->db->prepare("
-            SELECT document_id, status, submitted_at
+            SELECT document_id, onboarding_id, status
             FROM onboarding_documents
             WHERE document_id = ?
             LIMIT 1
@@ -710,15 +685,12 @@ class Onboarding
         }
 
         /*
-         * Only a request the employee has not answered yet can be edited.
+         * Only a request still waiting for the employee can be edited.
          */
-        if (
-            ($document['status'] ?? '') !== 'Pending'
-            || !empty($document['submitted_at'])
-        ) {
+        if (($document['status'] ?? '') !== 'Requested') {
             return [
                 'success' => false,
-                'message' => 'Only pending documents that have not been submitted can be edited.'
+                'message' => 'Only requested documents can be edited.'
             ];
         }
 
@@ -744,14 +716,24 @@ class Onboarding
             $documentId
         ]);
 
+        $this->logActivity(
+            (int) $document['onboarding_id'],
+            $documentId,
+            $actor,
+            'Edited',
+            'Updated "' . $documentName . '".'
+        );
+
         return [
             'success' => true,
             'message' => 'Document updated successfully.'
         ];
     }
     
-    public function deleteDocument(int $documentId): array
-    {
+    public function deleteDocument(
+        int $documentId,
+        string $actor = 'System'
+    ): array {
         if ($documentId <= 0) {
             return [
                 'success' => false,
@@ -777,17 +759,22 @@ class Onboarding
         }
 
         /*
-         * Only a request the employee has not answered yet can be deleted.
+         * Only a request still waiting for the employee can be deleted.
          */
-        if (
-            ($document['status'] ?? '') !== 'Pending'
-            || !empty($document['submitted_at'])
-        ) {
+        if (($document['status'] ?? '') !== 'Requested') {
             return [
                 'success' => false,
-                'message' => 'Only pending document requests that have not been submitted can be deleted.'
+                'message' => 'Only requested documents can be deleted.'
             ];
         }
+
+        $this->logActivity(
+            (int) $document['onboarding_id'],
+            $documentId,
+            $actor,
+            'Deleted',
+            'Deleted a requested document.'
+        );
 
         $stmt = $this->db->prepare("
             DELETE FROM onboarding_documents
@@ -813,7 +800,8 @@ class Onboarding
     public function verifyDocument(
         int $documentId,
         string $remarks = '',
-        ?int $reviewedBy = null
+        ?int $reviewedBy = null,
+        string $actor = 'System'
     ): array {
 
         $remarks = trim($remarks);
@@ -865,10 +853,7 @@ class Onboarding
         /*
         * Only a submitted document awaiting review can be verified.
         */
-        if (
-            ($document['status'] ?? '') !== 'Pending'
-            || empty($document['submitted_at'])
-        ) {
+        if (($document['status'] ?? '') !== 'Submitted') {
 
             return [
                 'success' => false,
@@ -896,6 +881,14 @@ class Onboarding
             $documentId
         ]);
 
+        $this->logActivity(
+            (int) $document['onboarding_id'],
+            $documentId,
+            $actor,
+            'Approved',
+            $remarks !== '' ? $remarks : 'Document approved.'
+        );
+
         /*
         * Recalculate onboarding status.
         */
@@ -918,7 +911,8 @@ class Onboarding
     public function rejectDocument(
         int $documentId,
         string $remarks,
-        ?int $reviewedBy = null
+        ?int $reviewedBy = null,
+        string $actor = 'System'
     ): array {
 
         $remarks = trim($remarks);
@@ -981,10 +975,7 @@ class Onboarding
         /*
         * Only a submitted document awaiting review can be rejected.
         */
-        if (
-            ($document['status'] ?? '') !== 'Pending'
-            || empty($document['submitted_at'])
-        ) {
+        if (($document['status'] ?? '') !== 'Submitted') {
 
             return [
                 'success' => false,
@@ -1011,6 +1002,14 @@ class Onboarding
             date('Y-m-d H:i:s'),
             $documentId
         ]);
+
+        $this->logActivity(
+            (int) $document['onboarding_id'],
+            $documentId,
+            $actor,
+            'Rejected',
+            $remarks
+        );
 
         /*
         * Recalculate onboarding status.
@@ -1080,7 +1079,7 @@ class Onboarding
         if (
             !empty($onboarding['orientation_date']) &&
             $progress['total'] > 0 &&
-            $progress['accepted'] === $progress['total']
+            $progress['approved'] === $progress['total']
         ) {
 
             $status = 'Completed';
@@ -1167,6 +1166,175 @@ class Onboarding
         return (int) $stmt->fetchColumn();
     }
 
+
+    /*
+    |--------------------------------------------------------------------------
+    | ACTIVITY LOG
+    |--------------------------------------------------------------------------
+    */
+
+    public function logActivity(
+        int $onboardingId,
+        ?int $documentId,
+        string $actor,
+        string $action,
+        ?string $remarks = null
+    ): void {
+
+        $stmt = $this->db->prepare("
+            INSERT INTO onboarding_activity (
+                onboarding_id,
+                document_id,
+                actor,
+                action,
+                remarks
+            )
+            VALUES (?, ?, ?, ?, ?)
+        ");
+
+        $stmt->execute([
+            $onboardingId,
+            $documentId,
+            trim($actor) !== '' ? trim($actor) : 'System',
+            $action,
+            $remarks !== null && trim($remarks) !== ''
+                ? trim($remarks)
+                : null
+        ]);
+    }
+
+    public function getActivity(int $onboardingId): array
+    {
+        $stmt = $this->db->prepare("
+            SELECT
+                activity_id,
+                onboarding_id,
+                document_id,
+                actor,
+                action,
+                remarks,
+                created_at
+            FROM onboarding_activity
+            WHERE onboarding_id = ?
+            ORDER BY created_at DESC, activity_id DESC
+        ");
+
+        $stmt->execute([
+            $onboardingId
+        ]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | APPLICATION SUMMARY (READ-ONLY HIRING SNAPSHOT)
+    |--------------------------------------------------------------------------
+    */
+
+    public function getApplicationSummary(int $applicationId): ?array
+    {
+        $stmt = $this->db->prepare("
+            SELECT
+                ap.applicant_id,
+                jp.title AS applied_role,
+                ai.overall_score AS screening_score,
+                (
+                    SELECT i.remarks
+                    FROM interviews i
+                    WHERE i.application_id = ap.application_id
+                      AND i.round_type = 'Assessment'
+                    ORDER BY i.interview_date DESC, i.interview_id DESC
+                    LIMIT 1
+                ) AS test_remarks,
+                (
+                    SELECT jo.offered_position
+                    FROM job_offers jo
+                    WHERE jo.application_id = ap.application_id
+                      AND jo.status = 'Accepted'
+                    ORDER BY jo.offer_id DESC
+                    LIMIT 1
+                ) AS recommended_role,
+                p.position_name AS hired_role
+
+            FROM applications ap
+
+            LEFT JOIN job_postings jp
+                ON ap.posting_id = jp.posting_id
+
+            LEFT JOIN ai_screening ai
+                ON ap.application_id = ai.application_id
+
+            LEFT JOIN employees e
+                ON ap.application_id = e.application_id
+
+            LEFT JOIN positions p
+                ON e.position_id = p.position_id
+
+            WHERE ap.application_id = ?
+
+            LIMIT 1
+        ");
+
+        $stmt->execute([
+            $applicationId
+        ]);
+
+        $result = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $result ?: null;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | COMPLETE ONBOARDING
+    |--------------------------------------------------------------------------
+    */
+
+    public function completeOnboarding(
+        int $onboardingId,
+        string $actor
+    ): array {
+
+        $progress = $this->getDocumentProgress($onboardingId);
+
+        if ($progress['total'] < 1 || $progress['approved'] !== $progress['total']) {
+            return [
+                'success' => false,
+                'message' => 'All required requests must be approved before onboarding can be completed.'
+            ];
+        }
+
+        $stmt = $this->db->prepare("
+            UPDATE onboarding
+            SET
+                onboarding_status = 'Completed',
+                completed_at = ?,
+                document_submission_completed = 1,
+                document_verification_completed = 1
+            WHERE onboarding_id = ?
+        ");
+
+        $stmt->execute([
+            date('Y-m-d H:i:s'),
+            $onboardingId
+        ]);
+
+        $this->updatePhaseStatus($onboardingId, 5, 'completed');
+
+        $this->logActivity(
+            $onboardingId,
+            null,
+            $actor,
+            'Completed',
+            'Onboarding marked as complete.'
+        );
+
+        return [
+            'success' => true,
+            'message' => 'Onboarding marked as complete.'
+        ];
+    }
 
     /*
     |--------------------------------------------------------------------------

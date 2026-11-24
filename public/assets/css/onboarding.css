@@ -127,6 +127,39 @@
     white-space: nowrap;
 }
 
+.onboarding-table .cell-link {
+    display: inline-block;
+    color: inherit;
+    text-decoration: none;
+}
+
+.onboarding-table .cell-link:hover,
+.onboarding-table .cell-link:focus,
+.onboarding-table .cell-link:active {
+    color: inherit;
+    text-decoration: none;
+}
+
+.onboarding-table .cell-link:hover .score-pill,
+.onboarding-table .cell-link:hover .document-summary strong {
+    color: var(--gold-dark);
+}
+
+.onboarding-table .cell-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    line-height: 1.3;
+}
+
+.onboarding-table .cell-hint {
+    color: var(--ink-soft);
+    font-size: 11px;
+    line-height: 1.35;
+    white-space: nowrap;
+}
+
 .document-success strong,
 .document-progress strong,
 .document-neutral strong {
@@ -280,6 +313,62 @@
     transform: rotate(18deg);
 }
 
+.onboarding-back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+
+    color: var(--gold-dark);
+    font-size: 13px;
+    font-weight: 800;
+    text-decoration: none;
+}
+
+.onboarding-back-link:hover,
+.onboarding-back-link:focus {
+    color: var(--maroon);
+    text-decoration: underline;
+}
+
+.header-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 14px;
+}
+
+.complete-onboarding-form {
+    margin: 0;
+}
+
+.complete-onboarding-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+
+    border: 1px solid var(--maroon);
+    border-radius: var(--radius-btn);
+    background: var(--maroon);
+    color: var(--white);
+
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.complete-onboarding-btn:not(:disabled):hover {
+    background: var(--maroon-dark);
+}
+
+.complete-onboarding-btn:disabled {
+    border-color: var(--border);
+    background: var(--border);
+    color: var(--ink-soft);
+    cursor: not-allowed;
+}
+
 .title-row {
     position: relative;
     display: grid;
@@ -346,6 +435,52 @@
 
     background: var(--card-bg);
     box-shadow: 0 2px 10px rgba(74, 15, 15, 0.05);
+}
+
+.application-summary-card {
+    margin-bottom: 16px;
+}
+
+.application-record-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+
+    color: var(--gold-dark);
+    font-size: 12px;
+    font-weight: 800;
+    text-decoration: none;
+}
+
+.application-record-link:hover,
+.application-record-link:focus {
+    color: var(--maroon);
+    text-decoration: underline;
+}
+
+.application-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    padding: 0 18px 18px;
+}
+
+.application-summary-item {
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--cream);
+}
+
+.application-summary-item--wide {
+    grid-column: span 2;
+}
+
+.application-summary-item strong {
+    display: block;
+    color: var(--ink);
+    font-size: 13px;
+    line-height: 1.4;
 }
 
 .employee-header-item {
@@ -849,6 +984,11 @@
     color: var(--badge-red-fg);
 }
 
+.document-status.submitted {
+    background: var(--badge-blue-bg);
+    color: var(--badge-blue-fg);
+}
+
 .document-status.pending {
     background: var(--badge-gray-bg);
     color: var(--badge-gray-fg);
@@ -1274,6 +1414,39 @@
 
 .modal-cancel:hover {
     background: var(--cream);
+}
+
+.modal-footer--split {
+    justify-content: space-between;
+    align-items: center;
+}
+
+.modal-footer-right {
+    display: flex;
+    justify-content: flex-end;
+    gap: .6rem;
+}
+
+.modal-danger {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: .65rem .9rem;
+
+    border: 1px solid var(--danger, #b3261e);
+    border-radius: var(--radius-btn);
+    background: transparent;
+    color: var(--danger, #b3261e);
+
+    font-family: inherit;
+    font-size: .78rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.modal-danger:hover {
+    background: var(--danger, #b3261e);
+    color: var(--white);
 }
 
 .modal-submit {
@@ -1764,8 +1937,13 @@
 @media (max-width: 480px) {
 
     .employee-header-card,
-    .onboarding-summary-grid {
+    .onboarding-summary-grid,
+    .application-summary-grid {
         grid-template-columns: 1fr;
+    }
+
+    .application-summary-item--wide {
+        grid-column: auto;
     }
 
     .employee-header-item,

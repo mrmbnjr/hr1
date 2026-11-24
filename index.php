@@ -485,6 +485,12 @@ switch ($page) {
 
         break;
 
+    case 'onboarding-requests':
+
+        (new OnboardingController())->onboardingRequests();
+
+        break;
+
     case 'onboarding-request-document':
 
         (new OnboardingController())->requestDocument();
@@ -512,6 +518,12 @@ switch ($page) {
     case 'onboarding-reject-document':
 
         (new OnboardingController())->rejectDocument();
+
+        break;
+
+    case 'onboarding-complete':
+
+        (new OnboardingController())->completeOnboarding();
 
         break;
 

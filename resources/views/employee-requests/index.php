@@ -100,9 +100,14 @@ $canManageDocuments =
 
 $documentStatusMeta = [
 
-    "Pending" => [
-        "label" => "Pending",
+    "Requested" => [
+        "label" => "Requested",
         "class" => "badge-gray"
+    ],
+
+    "Submitted" => [
+        "label" => "Awaiting Review",
+        "class" => "badge-blue"
     ],
 
     "Approved" => [
@@ -221,10 +226,11 @@ $formatDateTime = static function (
 
 $summary = [
     "total"     => count($requests) + count($passwordResetRequests) + count($documentRequests),
-    "pending"   => 0,
-    "approved"  => 0,
-    "completed" => 0,
-    "rejected"  => 0,
+    "pending"         => 0,
+    "awaiting_review" => 0,
+    "approved"        => 0,
+    "completed"       => 0,
+    "rejected"        => 0,
 ];
 
 $employeeStatusKeys = [
@@ -260,21 +266,22 @@ foreach ($passwordResetRequests as $reset) {
 | Onboarding document requests feed the same status buckets
 |--------------------------------------------------------------------------
 |
-| Documents use Pending, Approved, and Rejected. Approval is the final
-| accepted state. A Pending row is awaiting HR review once the employee has
-| submitted it, and awaiting the employee otherwise.
+| Documents use Requested, Submitted, Approved, and Rejected. Submitted
+| rows are the ones awaiting HR review.
 |
 */
 
 foreach ($documentRequests as $document) {
 
     $documentStatus =
-        $document["status"] ?? "Pending";
+        $document["status"] ?? "Requested";
 
     if ($documentStatus === "Approved") {
         $summary["approved"]++;
     } elseif ($documentStatus === "Rejected") {
         $summary["rejected"]++;
+    } elseif ($documentStatus === "Submitted") {
+        $summary["awaiting_review"]++;
     } else {
         $summary["pending"]++;
     }
@@ -299,6 +306,15 @@ $summaryCards = [
         "label"       => "Pending",
         "value"       => $summary["pending"],
         "note"        => "Awaiting HR review",
+    ],
+
+    [
+        "filterKind"  => "status",
+        "filterValue" => "Submitted",
+        "icon"        => "fa-hourglass-half",
+        "label"       => "Awaiting Review",
+        "value"       => $summary["awaiting_review"],
+        "note"        => "Submitted by employees",
     ],
 
     [
@@ -456,6 +472,14 @@ $hasAnyRows =
 
                 <option value="Pending">
                     Pending
+                </option>
+
+                <option value="Requested">
+                    Requested
+                </option>
+
+                <option value="Submitted">
+                    Awaiting Review
                 </option>
 
                 <option value="Approved">
@@ -1016,12 +1040,12 @@ $hasAnyRows =
 
                                 $documentStatus =
                                     $document['status']
-                                    ?? 'Pending';
+                                    ?? 'Requested';
 
 
                                 $documentMeta =
                                     $documentStatusMeta[$documentStatus]
-                                    ?? $documentStatusMeta['Pending'];
+                                    ?? $documentStatusMeta['Requested'];
 
 
                                 $documentFullName =
@@ -1133,15 +1157,13 @@ $hasAnyRows =
 
 
                                 /*
-                                 * Approve / Reject are available once the
-                                 * employee has submitted a still-Pending
-                                 * document.
+                                 * Approve / Reject are available only for
+                                 * documents explicitly marked Submitted.
                                  */
 
                                 $documentCanReview =
                                     $canManageDocuments
-                                    && $documentStatus === 'Pending'
-                                    && $documentIsSubmitted;
+                                    && $documentStatus === 'Submitted';
 
 
                                 $documentPayload = [

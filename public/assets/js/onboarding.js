@@ -545,6 +545,11 @@ document.addEventListener(
                 "cancelEditDocumentModal"
             );
 
+        const deleteEditButton =
+            document.getElementById(
+                "deleteEditDocumentModal"
+            );
+
 
         /*
         |--------------------------------------------------------------------------
@@ -646,16 +651,21 @@ document.addEventListener(
 
             cancelEditButton?.addEventListener(
                 "click",
+                () => closeModalTarget(editModal)
+            );
+
+            deleteEditButton?.addEventListener(
+                "click",
                 async function () {
                     const documentId = editModalId?.value;
 
                     if (!documentId) {
-                        closeModalTarget(editModal);
+                        alert("Invalid document.");
                         return;
                     }
 
                     const confirmed = window.confirm(
-                        "Are you sure you want to delete this document request?"
+                        "Delete this request? This cannot be undone."
                     );
 
                     if (!confirmed) {
@@ -663,10 +673,11 @@ document.addEventListener(
                     }
 
                     const button = this;
-                    const originalText = button.textContent;
+                    const originalHTML = button.innerHTML;
 
                     button.disabled = true;
-                    button.textContent = "Deleting...";
+                    button.innerHTML =
+                        '<i class="fa-solid fa-spinner fa-spin"></i> Deleting...';
 
                     try {
                         const formData = new FormData();
@@ -689,7 +700,7 @@ document.addEventListener(
                         if (!data.success) {
                             alert(data.message || "Unable to delete document request.");
                             button.disabled = false;
-                            button.textContent = originalText;
+                            button.innerHTML = originalHTML;
                             return;
                         }
 
@@ -700,7 +711,7 @@ document.addEventListener(
                         console.error("Delete document error:", error);
                         alert("Unable to delete the document request. Please try again.");
                         button.disabled = false;
-                        button.textContent = originalText;
+                        button.innerHTML = originalHTML;
                     }
                 }
             );
@@ -1283,6 +1294,37 @@ document.addEventListener(
 
         /*
         |--------------------------------------------------------------------------
+        | REQUEST A REJECTED DOCUMENT AGAIN
+        |--------------------------------------------------------------------------
+        */
+
+        document.querySelectorAll(".request-again-document").forEach(function (button) {
+            button.addEventListener("click", function () {
+
+                const setValue = function (id, value) {
+                    const field = document.getElementById(id);
+
+                    if (field) {
+                        field.value = value || "";
+                    }
+                };
+
+                setValue("documentName", this.dataset.name || "");
+                setValue("documentDescription", this.dataset.description || "");
+                setValue(
+                    "documentRequestType",
+                    this.dataset.requestType || "Submit Required Document"
+                );
+                setValue("documentActionType", this.dataset.actionType || "document");
+                setValue("documentPriority", this.dataset.priority || "Normal");
+                setValue("documentDueDate", this.dataset.dueDate || "");
+
+                openModalTarget(modal);
+            });
+        });
+
+        /*
+        |--------------------------------------------------------------------------
         | UPDATE DOCUMENT
         |--------------------------------------------------------------------------
         */
@@ -1381,6 +1423,14 @@ document.addEventListener(
         });
 
 
+        document
+            .querySelector(".complete-onboarding-form")
+            ?.addEventListener("submit", function (event) {
+                if (!window.confirm("Mark this onboarding as complete?")) {
+                    event.preventDefault();
+                }
+            });
+
         /*
         |--------------------------------------------------------------------------
         | VIEW DOCUMENT MODAL
@@ -1467,7 +1517,8 @@ document.addEventListener(
             }
 
             const STATUS_BADGE = {
-                Pending: "badge-gray",
+                Requested: "badge-gray",
+                Submitted: "badge-blue",
                 Approved: "badge-green",
                 Rejected: "badge-red"
             };
@@ -1488,7 +1539,7 @@ document.addEventListener(
 
                 dv.infoStatus.className =
                     "badge " + (STATUS_BADGE[data.status] || "badge-gray");
-                dv.infoStatus.textContent = data.status || "Pending";
+                dv.infoStatus.textContent = data.status || "Requested";
 
                 const hasInstruction = !!(data.instruction && data.instruction.trim());
                 dv.instructionSection.hidden = !hasInstruction;

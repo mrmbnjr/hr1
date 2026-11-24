@@ -3,16 +3,47 @@
 namespace App\Controllers;
 
 use App\Models\Onboarding;
+use App\Services\Auth;
 
 class OnboardingController
 {
     /*
     |--------------------------------------------------------------------------
-    | ONBOARDING LIST
+    | ONBOARDING SECTIONS
     |--------------------------------------------------------------------------
     */
 
     public function onboarding()
+    {
+        $section = $_GET['section'] ?? 'new-hires';
+
+        switch ($section) {
+            case 'tasks':
+                $this->tasks();
+                break;
+
+            case 'document-review':
+                $this->documentReview();
+                break;
+
+            case 'setup':
+                $this->setup();
+                break;
+
+            case 'new-hires':
+            default:
+                $this->newHires();
+                break;
+        }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | NEW HIRES
+    |--------------------------------------------------------------------------
+    */
+
+    public function newHires()
     {
         $model = new Onboarding();
 
@@ -26,10 +57,58 @@ class OnboardingController
 
         $completed = $model->countStatus("Completed");
 
+        $overdue = $model->countStatus("Overdue");
 
-        require BASE_PATH . '/resources/views/onboarding/index.php';
+
+        require BASE_PATH . '/resources/views/onboarding/new-hires.php';
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | ONBOARDING REQUESTS
+    |--------------------------------------------------------------------------
+    | The document requests are managed on the employee onboarding detail
+    | page. This alias keeps the dedicated request URL working without
+    | duplicating that page.
+    */
+
+    public function onboardingRequests()
+    {
+        $this->onboardingView();
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | TASKS
+    |--------------------------------------------------------------------------
+    */
+
+    public function tasks()
+    {
+        require BASE_PATH . '/resources/views/onboarding/tasks.php';
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | DOCUMENT REVIEW
+    |--------------------------------------------------------------------------
+    */
+
+    public function documentReview()
+    {
+        require BASE_PATH . '/resources/views/onboarding/document-review.php';
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | SETUP
+    |--------------------------------------------------------------------------
+    */
+
+    public function setup()
+    {
+        require BASE_PATH . '/resources/views/onboarding/setup.php';
+    }
 
     /*
     |--------------------------------------------------------------------------
@@ -159,11 +238,11 @@ class OnboardingController
             $model->updatePhaseStatus($onboardingId, 3, 'in-progress');
         }
 
-        // Phase 4: Document Verification - Check if all documents are accepted
-        if ($documentProgress['total'] > 0 && $documentProgress['accepted'] > 0) {
+        // Phase 4: Document Verification - Check if all documents are approved
+        if ($documentProgress['total'] > 0 && $documentProgress['approved'] > 0) {
             $model->updatePhaseStatus($onboardingId, 4, 'in-progress');
         }
-        if ($documentProgress['total'] > 0 && $documentProgress['accepted'] >= $documentProgress['total']) {
+        if ($documentProgress['total'] > 0 && $documentProgress['approved'] >= $documentProgress['total']) {
             $model->updatePhaseStatus($onboardingId, 4, 'completed');
         }
 
@@ -207,77 +286,25 @@ class OnboardingController
 
         /*
          |--------------------------------------------------------------------------
-         | ACTIVITY LOG
+         | ACTIVITY LOG, COMPLETION STATE, APPLICATION SNAPSHOT
          |--------------------------------------------------------------------------
-         |
-         | Your current database does not have an activity-log table,
-         | so we only show activities that can be derived safely
-         | from the current onboarding data.
-         |
          */
 
-        $activities = [];
+        $activities = $model->getActivity($onboardingId);
 
+        $canCompleteOnboarding =
+            $documentProgress['total'] > 0
+            && $documentProgress['approved'] === $documentProgress['total'];
 
-        /*
-         * Employee hiring.
-         */
-        $activities[] = [
+        $canManageOnboarding = Auth::hasAnyRole(['ADMIN', 'HR']);
+        $showApplicationSummary = $canManageOnboarding;
 
-            'text' =>
-                'Employee record was created after hiring.',
+        $applicationSummary = null;
 
-            'date' =>
-                !empty($employee['hire_date'])
-                    ? date(
-                        'M d, Y',
-                        strtotime($employee['hire_date'])
-                    )
-                    : 'Date unavailable'
-
-        ];
-
-
-        /*
-         * Orientation.
-         */
-        if (!empty($employee['orientation_date'])) {
-
-            $activities[] = [
-
-                'text' =>
-                    'Employee orientation was recorded.',
-
-                'date' =>
-                    date(
-                        'M d, Y',
-                        strtotime(
-                            $employee['orientation_date']
-                        )
-                    )
-
-            ];
-        }
-
-
-        /*
-         * Documents.
-         */
-        foreach ($documents as $document) {
-
-            $activities[] = [
-
-                'text' =>
-                    'Document "' .
-                    $document['document_name'] .
-                    '" is ' .
-                    strtolower($document['status']) .
-                    '.',
-
-                'date' =>
-                    'Onboarding document'
-
-            ];
+        if ($showApplicationSummary && !empty($employee['application_id'])) {
+            $applicationSummary = $model->getApplicationSummary(
+                (int) $employee['application_id']
+            );
         }
 
 
@@ -408,7 +435,8 @@ class OnboardingController
             $actionType,
             $priority,
             $dueDate !== '' ? $dueDate : null,
-            (int) $_SESSION['user_id']
+            (int) $_SESSION['user_id'],
+            $this->actorName()
         );
 
         if (!$result['success']) {
@@ -549,7 +577,8 @@ class OnboardingController
             $requestType !== '' ? $requestType : null,
             $actionType,
             $priority,
-            $dueDate !== '' ? $dueDate : null
+            $dueDate !== '' ? $dueDate : null,
+            $this->actorName()
         );
 
         $this->jsonResponse($result);
@@ -574,7 +603,10 @@ class OnboardingController
         }
 
         $model = new Onboarding();
-        $result = $model->deleteDocument((int) $documentId);
+        $result = $model->deleteDocument(
+            (int) $documentId,
+            $this->actorName()
+        );
 
         $this->jsonResponse($result);
     }
@@ -624,7 +656,8 @@ class OnboardingController
         $result = $model->verifyDocument(
             (int) $documentId,
             $remarks,
-            (int) $_SESSION['user_id']
+            (int) $_SESSION['user_id'],
+            $this->actorName()
         );
 
         $this->jsonResponse($result);
@@ -688,7 +721,48 @@ class OnboardingController
         $result = $model->rejectDocument(
             (int) $documentId,
             $remarks,
-            (int) $_SESSION['user_id']
+            (int) $_SESSION['user_id'],
+            $this->actorName()
+        );
+
+        $this->jsonResponse($result);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | COMPLETE ONBOARDING
+    |--------------------------------------------------------------------------
+    */
+
+    public function completeOnboarding()
+    {
+        $this->requireLogin();
+
+        if (!Auth::hasAnyRole(['ADMIN', 'HR'])) {
+            $this->jsonResponse([
+                'success' => false,
+                'message' => 'Unauthorized.'
+            ], 403);
+        }
+
+        $onboardingId = filter_input(
+            INPUT_POST,
+            'onboarding_id',
+            FILTER_VALIDATE_INT
+        );
+
+        if (!$onboardingId) {
+            $this->jsonResponse([
+                'success' => false,
+                'message' => 'Invalid onboarding record.'
+            ]);
+        }
+
+        $model = new Onboarding();
+
+        $result = $model->completeOnboarding(
+            (int) $onboardingId,
+            $this->actorName()
         );
 
         $this->jsonResponse($result);
@@ -708,6 +782,13 @@ class OnboardingController
                 'message' => 'Unauthorized.'
             ], 401);
         }
+    }
+
+    private function actorName(): string
+    {
+        $actor = trim((string) ($_SESSION['username'] ?? ''));
+
+        return $actor !== '' ? $actor : 'HR';
     }
 
     /*

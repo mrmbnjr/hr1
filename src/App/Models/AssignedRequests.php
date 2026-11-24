@@ -12,21 +12,18 @@ use PDO;
  * employee. These live in HR's existing onboarding document requests —
  * `onboarding_documents` — rather than a table of their own:
  *
- *   HR  requests a document during onboarding  -> onboarding_documents
- *   employee fulfils it on this page           -> stays Pending, submitted_at set
+ *   HR  requests a document during onboarding  -> Requested
+ *   employee fulfils it on this page           -> Submitted
  *   HR  approves or rejects it in onboarding   -> Approved / Rejected
  *
- * The page therefore has its own vocabulary derived from the canonical
- * request statuses:
+ * The page maps the canonical statuses to its own vocabulary:
  *
- *   Pending (not submitted)  -> Pending Action
- *   Pending (submitted)      -> In Progress
- *   Approved                 -> Approved
- *   Rejected                 -> Pending Action (returned to the employee)
+ *   Requested / Rejected -> Pending Action
+ *   Submitted            -> In Progress
+ *   Approved             -> Approved
  *
- * "Submitted" is derived from submitted_at, since the canonical enum has no
- * separate Submitted state. "Overdue" is derived from due_date on read, so
- * it can never disagree with the real status.
+ * "Overdue" is derived from due_date on read, so it can never disagree
+ * with the real status.
  */
 class AssignedRequests
 {
@@ -51,6 +48,7 @@ class AssignedRequests
 
     private const REQUEST_COLUMNS = "
         od.document_id AS request_id,
+        od.onboarding_id,
         od.employee_id,
 
         od.document_name AS title,
@@ -70,8 +68,7 @@ class AssignedRequests
 
         CASE
             WHEN od.status = 'Approved' THEN 'Approved'
-            WHEN od.status = 'Pending' AND od.submitted_at IS NOT NULL
-                THEN 'In Progress'
+            WHEN od.status = 'Submitted' THEN 'In Progress'
             ELSE 'Pending Action'
         END AS status,
 
@@ -116,10 +113,7 @@ class AssignedRequests
         (
             od.due_date IS NOT NULL
             AND od.due_date < CURDATE()
-            AND (
-                (od.status = 'Pending' AND od.submitted_at IS NULL)
-                OR od.status = 'Rejected'
-            )
+            AND od.status IN ('Requested', 'Rejected')
         ) AS is_overdue
     ";
 
@@ -179,10 +173,7 @@ class AssignedRequests
                 (
                     od.due_date IS NOT NULL
                     AND od.due_date < CURDATE()
-                    AND (
-                        (od.status = 'Pending' AND od.submitted_at IS NULL)
-                        OR od.status = 'Rejected'
-                    )
+                    AND od.status IN ('Requested', 'Rejected')
                 ) DESC,
 
                 FIELD(od.priority, 'Urgent', 'High', 'Normal'),
@@ -358,9 +349,9 @@ class AssignedRequests
     |--------------------------------------------------------------------------
     |
     | The request's own action_type decides what is required, never the
-    | client. Every action type funnels into the same state — the row stays
-    | "Pending" with submitted_at stamped — so there is exactly one
-    | completion mechanism: HR's review in Onboarding.
+    | client. Every action type funnels into the explicit "Submitted"
+    | state, so there is exactly one completion mechanism: HR's review
+    | in Onboarding.
     |
     | $file is already validated and stored by the controller and arrives
     | as metadata only, so this method never touches the filesystem.
@@ -388,17 +379,11 @@ class AssignedRequests
             ];
         }
 
-        if (
-            in_array(
-                $request['source_status'] ?? '',
-                ['Approved'],
-                true
-            )
-        ) {
+        if (($request['source_status'] ?? '') !== 'Requested') {
 
             return [
                 'success' => false,
-                'message' => 'This request has already been accepted and cannot be resubmitted.'
+                'message' => 'Only requested items can be submitted. Ask HR to request this item again.'
             ];
         }
 
@@ -454,7 +439,7 @@ class AssignedRequests
         ];
 
         $params = [
-            ':status' => 'Pending',
+            ':status' => 'Submitted',
             ':submitted_at' => $now,
             ':request_id' => $requestId,
             ':employee_id' => $employeeId
@@ -485,7 +470,7 @@ class AssignedRequests
             WHERE
                 document_id = :request_id
                 AND employee_id = :employee_id
-                AND status != 'Approved'
+                AND status = 'Requested'
         ";
 
         $stmt = $this->db->prepare($sql);
@@ -501,11 +486,38 @@ class AssignedRequests
             ];
         }
 
+        $this->logSubmissionActivity($request, $actorUserId, $actionType);
+
         return [
             'success' => true,
             'message' => $actionType === 'confirmation'
                 ? 'Thank you. Your confirmation has been sent to HR.'
                 : 'Your submission was sent. HR will review it shortly.'
         ];
+    }
+
+    private function logSubmissionActivity(
+        array $request,
+        int $actorUserId,
+        string $actionType
+    ): void {
+
+        $actorStmt = $this->db->prepare("
+            SELECT username FROM users WHERE user_id = ? LIMIT 1
+        ");
+        $actorStmt->execute([$actorUserId]);
+        $actor = (string) ($actorStmt->fetchColumn() ?: 'Employee');
+
+        $remarks = $actionType === 'confirmation'
+            ? 'Employee confirmed the request.'
+            : 'Employee submitted the requested information.';
+
+        (new Onboarding())->logActivity(
+            (int) ($request['onboarding_id'] ?? 0),
+            (int) ($request['request_id'] ?? 0),
+            $actor,
+            'Submitted',
+            $remarks
+        );
     }
 }

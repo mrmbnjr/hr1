@@ -39,12 +39,19 @@ $documents = $documents ?? [];
 
 $documentProgress = $documentProgress ?? [
     'total'     => 0,
-    'verified'  => 0,
+    'requested' => 0,
     'submitted' => 0,
-    'pending'   => 0
+    'approved'  => 0,
+    'rejected'  => 0,
+    'overdue'   => 0,
 ];
 
 $activities = $activities ?? [];
+
+$canManageOnboarding = $canManageOnboarding ?? false;
+$showApplicationSummary = $showApplicationSummary ?? false;
+$applicationSummary = $applicationSummary ?? null;
+$canCompleteOnboarding = $canCompleteOnboarding ?? false;
 
 
 /*
@@ -129,6 +136,25 @@ if (!empty($employee['start_date'])) {
     }
 }
 
+$daysUntilStart = null;
+$daysUntilStartNote = 'Start date unavailable';
+
+if (!empty($employee['start_date'])) {
+
+    try {
+        $start = new DateTime((string) $employee['start_date']);
+        $today = new DateTime('today');
+        $days = (int) $today->diff($start)->format('%r%a');
+
+        $daysUntilStart = max(0, $days);
+        $daysUntilStartNote = $days > 0
+            ? 'Until start date'
+            : ($days === 0 ? 'Starts today' : 'Start date passed');
+    } catch (Throwable $e) {
+        $daysUntilStart = null;
+    }
+}
+
 
 $orientationDate = '';
 
@@ -154,14 +180,9 @@ if (!empty($employee['orientation_date'])) {
 |--------------------------------------------------------------------------
 */
 
-$avatarInitial =
-    strtoupper(
-        substr(
-            trim($fullname),
-            0,
-            1
-        )
-    );
+$avatarInitial = $fullname !== ''
+    ? mb_strtoupper(mb_substr($fullname, 0, 1))
+    : '—';
 
 
 /*
@@ -176,23 +197,14 @@ $totalDocuments =
 $approvedDocuments =
     (int) ($documentProgress['approved'] ?? 0);
 
-$acceptedDocuments =
-    (int) ($documentProgress['accepted'] ?? 0);
-
-$submittedDocuments =
+$awaitingReviewDocuments =
     (int) ($documentProgress['submitted'] ?? 0);
 
-$pendingDocuments =
-    (int) ($documentProgress['pending'] ?? 0);
+$rejectedDocuments =
+    (int) ($documentProgress['rejected'] ?? 0);
 
-/*
-| Documents the employee has already sent back but HR has not yet
-| confirmed — the actionable "awaiting review" count (submitted minus
-| accepted). Canonically these rows are still Pending.
-*/
-
-$awaitingReviewDocuments =
-    max(0, $submittedDocuments - $acceptedDocuments);
+$overdueRequests =
+    (int) ($documentProgress['overdue'] ?? 0);
 
 
 $documentPercent = 0;
@@ -202,7 +214,7 @@ if ($totalDocuments > 0) {
     $documentPercent = min(
         100,
         round(
-            ($acceptedDocuments / $totalDocuments) * 100,
+            ($approvedDocuments / $totalDocuments) * 100,
             1
         )
     );
@@ -241,6 +253,11 @@ $onboardingId =
 
 
     <div class="onboarding-view-page">
+
+        <a class="onboarding-back-link" href="<?= url('?page=onboarding&section=new-hires') ?>">
+            <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+            Back to New Hires
+        </a>
 
 
         <section class="onboarding-view-header">
@@ -281,6 +298,37 @@ $onboardingId =
                 </div>
 
             </div>
+
+            <?php if ($canManageOnboarding): ?>
+
+                <div class="header-actions">
+                    <form
+                        method="POST"
+                        action="<?= url('?page=onboarding-complete') ?>"
+                        class="complete-onboarding-form">
+
+                        <input
+                            type="hidden"
+                            name="onboarding_id"
+                            value="<?= (int) $onboardingId ?>">
+
+                        <button
+                            type="submit"
+                            class="complete-onboarding-btn"
+                            <?= $canCompleteOnboarding ? '' : 'disabled' ?>
+                            title="<?= $canCompleteOnboarding
+                                ? 'Mark this onboarding as complete'
+                                : 'All required requests must be approved first' ?>">
+
+                            <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                            Mark Onboarding Complete
+
+                        </button>
+
+                    </form>
+                </div>
+
+            <?php endif; ?>
 
         </section>
 
@@ -332,43 +380,94 @@ $onboardingId =
         </section>
 
 
+        <?php if ($showApplicationSummary): ?>
+
+            <section class="detail-card application-summary-card">
+
+                <div class="card-header">
+                    <div>
+                        <h2>Application Summary</h2>
+                        <p>Read-only snapshot captured during hiring.</p>
+                    </div>
+
+                    <?php if (!empty($applicationSummary['applicant_id'])): ?>
+
+                        <a
+                            class="application-record-link"
+                            href="<?= url('?page=review&id=' . (int) $applicationSummary['applicant_id']) ?>">
+
+                            View Applicant Record
+                            <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+
+                        </a>
+
+                    <?php endif; ?>
+                </div>
+
+                <div class="application-summary-grid">
+
+                    <div class="application-summary-item">
+                        <span class="info-label">Screening Score</span>
+                        <strong>
+                            <?= !empty($applicationSummary['screening_score'])
+                                ? htmlspecialchars(number_format((float) $applicationSummary['screening_score'], 2))
+                                : '—' ?>
+                        </strong>
+                    </div>
+
+                    <div class="application-summary-item application-summary-item--wide">
+                        <span class="info-label">Test Remarks</span>
+                        <strong>
+                            <?= !empty($applicationSummary['test_remarks'])
+                                ? nl2br(htmlspecialchars((string) $applicationSummary['test_remarks']))
+                                : '—' ?>
+                        </strong>
+                    </div>
+
+                    <div class="application-summary-item">
+                        <span class="info-label">Applied Role</span>
+                        <strong>
+                            <?= !empty($applicationSummary['applied_role'])
+                                ? htmlspecialchars((string) $applicationSummary['applied_role'])
+                                : '—' ?>
+                        </strong>
+                    </div>
+
+                    <div class="application-summary-item">
+                        <span class="info-label">Recommended Role</span>
+                        <strong>
+                            <?= !empty($applicationSummary['recommended_role'])
+                                ? htmlspecialchars((string) $applicationSummary['recommended_role'])
+                                : '—' ?>
+                        </strong>
+                    </div>
+
+                    <div class="application-summary-item">
+                        <span class="info-label">Hired Role</span>
+                        <strong>
+                            <?= !empty($applicationSummary['hired_role'])
+                                ? htmlspecialchars((string) $applicationSummary['hired_role'])
+                                : '—' ?>
+                        </strong>
+                    </div>
+
+                </div>
+
+            </section>
+
+        <?php endif; ?>
+
+
         <section class="onboarding-summary-grid">
 
             <div class="onboarding-stat-card">
                 <div class="stat-icon">
-                    <i class="fa-solid fa-route"></i>
+                    <i class="fa-solid fa-clock-rotate-left"></i>
                 </div>
                 <div class="stat-content">
-                    <span>Overall Progress</span>
-                    <strong><?= $progress ?>%</strong>
-                    <small>
-                        <?= $completedStepCount ?>
-                        of
-                        <?= count($progressSteps) ?>
-                        steps
-                    </small>
-                </div>
-            </div>
-
-            <div class="onboarding-stat-card">
-                <div class="stat-icon">
-                    <i class="fa-solid fa-folder-open"></i>
-                </div>
-                <div class="stat-content">
-                    <span>Documents</span>
-                    <strong><?= $totalDocuments ?></strong>
-                    <small>Requested from this hire</small>
-                </div>
-            </div>
-
-            <div class="onboarding-stat-card">
-                <div class="stat-icon">
-                    <i class="fa-solid fa-file-circle-check"></i>
-                </div>
-                <div class="stat-content">
-                    <span>Approved</span>
-                    <strong><?= $approvedDocuments ?></strong>
-                    <small>Confirmed by HR</small>
+                    <span>Overdue Requests</span>
+                    <strong><?= $overdueRequests ?></strong>
+                    <small>Past their due date</small>
                 </div>
             </div>
 
@@ -377,13 +476,31 @@ $onboardingId =
                     <i class="fa-solid fa-hourglass-half"></i>
                 </div>
                 <div class="stat-content">
-                    <span>Pending</span>
-                    <strong><?= $pendingDocuments ?></strong>
-                    <small>
-                        <?= $awaitingReviewDocuments > 0
-                            ? $awaitingReviewDocuments . ' awaiting review'
-                            : 'Not yet settled' ?>
-                    </small>
+                    <span>Awaiting Review</span>
+                    <strong><?= $awaitingReviewDocuments ?></strong>
+                    <small>Submitted by the employee</small>
+                </div>
+            </div>
+
+            <div class="onboarding-stat-card">
+                <div class="stat-icon">
+                    <i class="fa-solid fa-circle-xmark"></i>
+                </div>
+                <div class="stat-content">
+                    <span>Rejected</span>
+                    <strong><?= $rejectedDocuments ?></strong>
+                    <small>Returned for revision</small>
+                </div>
+            </div>
+
+            <div class="onboarding-stat-card">
+                <div class="stat-icon">
+                    <i class="fa-solid fa-calendar-day"></i>
+                </div>
+                <div class="stat-content">
+                    <span>Days Until Start</span>
+                    <strong><?= $daysUntilStart === null ? '—' : $daysUntilStart ?></strong>
+                    <small><?= htmlspecialchars($daysUntilStartNote) ?></small>
                 </div>
             </div>
 
@@ -505,7 +622,7 @@ $onboardingId =
                     </div>
 
                     <span class="document-count">
-                        <?= $acceptedDocuments ?>
+                        <?= $approvedDocuments ?>
                         /
                         <?= $totalDocuments ?>
                     </span>
@@ -515,7 +632,7 @@ $onboardingId =
                 <div class="overall-progress document-progress">
 
                     <div class="progress-label">
-                        <span>Accepted</span>
+                        <span>Approved</span>
                         <strong><?= $documentPercent ?>%</strong>
                     </div>
 
@@ -547,7 +664,7 @@ $onboardingId =
                             <?php
 
                             $documentStatus =
-                                $document['status'] ?? 'Pending';
+                                $document['status'] ?? 'Requested';
 
                             switch ($documentStatus) {
 
@@ -555,11 +672,15 @@ $onboardingId =
                                     $statusClass = 'approved';
                                     break;
 
+                                case 'Submitted':
+                                    $statusClass = 'submitted';
+                                    break;
+
                                 case 'Rejected':
                                     $statusClass = 'rejected';
                                     break;
 
-                                case 'Pending':
+                                case 'Requested':
                                 default:
                                     $statusClass = 'pending';
                                     break;
@@ -626,37 +747,45 @@ $onboardingId =
                             |------------------------------------------------------------
                             | Activity timeline
                             |------------------------------------------------------------
-                            | Derived from known columns only — same approach as the
-                            | page-level Activity Log below, since there is no
-                            | activity-log table. "Date unavailable" is used where no
-                            | timestamp column exists (matches that section's pattern).
+                            | Sourced from onboarding_activity so the document
+                            | timeline and the page-level Activity Log agree.
                             */
 
                             $docActivities = [];
 
-                            $docActivities[] = [
-                                'icon' => 'fa-plus',
-                                'text' => 'Document was requested from the employee.',
-                                'date' => 'Date unavailable',
-                            ];
+                            foreach ($activities as $activity) {
 
-                            if ($filePath !== '') {
-                                $docActivities[] = [
-                                    'icon' => 'fa-paper-plane',
-                                    'text' => 'Employee submitted the document.',
-                                    'date' => 'Date unavailable',
-                                ];
-                            }
+                                if (
+                                    (int) ($activity['document_id'] ?? 0)
+                                    !== (int) ($document['document_id'] ?? 0)
+                                ) {
+                                    continue;
+                                }
 
-                            if (!empty($document['reviewed_at'])) {
+                                $activityAction =
+                                    (string) ($activity['action'] ?? '');
+
                                 $docActivities[] = [
-                                    'icon' => $documentStatus === 'Rejected'
-                                        ? 'fa-xmark'
-                                        : 'fa-magnifying-glass',
-                                    'text' => $documentStatus === 'Rejected'
-                                        ? 'HR rejected this document.'
-                                        : 'HR approved this document.',
-                                    'date' => $docReviewedAt !== '' ? $docReviewedAt : 'Date unavailable',
+                                    'icon' => match ($activityAction) {
+                                        'Requested' => 'fa-plus',
+                                        'Submitted' => 'fa-paper-plane',
+                                        'Approved' => 'fa-check',
+                                        'Rejected' => 'fa-xmark',
+                                        'Edited' => 'fa-pen',
+                                        'Deleted' => 'fa-trash',
+                                        default => 'fa-circle',
+                                    },
+                                    'text' => trim(
+                                        ($activity['actor'] ?? 'System') .
+                                        ' — ' .
+                                        $activityAction
+                                    ),
+                                    'date' => !empty($activity['created_at'])
+                                        ? date(
+                                            'F j, Y — g:i A',
+                                            strtotime($activity['created_at'])
+                                        )
+                                        : '',
                                 ];
                             }
 
@@ -720,7 +849,7 @@ $onboardingId =
                                         <i class="fa-solid fa-eye"></i>
                                     </button>
 
-                                    <?php if ($documentStatus === 'Pending' && empty($document['submitted_at'])): ?>
+                                    <?php if ($documentStatus === 'Requested'): ?>
 
                                         <button
                                             type="button"
@@ -756,7 +885,7 @@ $onboardingId =
 
                                         </button>
 
-                                    <?php elseif ($documentStatus === 'Pending'): ?>
+                                    <?php elseif ($documentStatus === 'Submitted'): ?>
 
                                         <!-- Approve (confirm the submission) -->
                                         <button
@@ -785,6 +914,41 @@ $onboardingId =
                                             title="Reject document">
 
                                             <i class="fa-solid fa-xmark"></i>
+
+                                        </button>
+
+                                    <?php elseif ($documentStatus === 'Rejected'): ?>
+
+                                        <button
+                                            type="button"
+                                            class="document-action request-again-document"
+                                            data-name="<?= htmlspecialchars(
+                                                $document['document_name'] ?? '',
+                                                ENT_QUOTES
+                                            ) ?>"
+                                            data-description="<?= htmlspecialchars(
+                                                $document['instruction'] ?? '',
+                                                ENT_QUOTES
+                                            ) ?>"
+                                            data-request-type="<?= htmlspecialchars(
+                                                $document['request_type'] ?? 'Submit Required Document',
+                                                ENT_QUOTES
+                                            ) ?>"
+                                            data-action-type="<?= htmlspecialchars(
+                                                $document['action_type'] ?? 'document',
+                                                ENT_QUOTES
+                                            ) ?>"
+                                            data-priority="<?= htmlspecialchars(
+                                                $document['priority'] ?? 'Normal',
+                                                ENT_QUOTES
+                                            ) ?>"
+                                            data-due-date="<?= htmlspecialchars(
+                                                $document['due_date'] ?? '',
+                                                ENT_QUOTES
+                                            ) ?>"
+                                            title="Request again">
+
+                                            <i class="fa-solid fa-rotate-right"></i>
 
                                         </button>
 
@@ -827,6 +991,27 @@ $onboardingId =
 
                         <?php foreach ($activities as $activity): ?>
 
+                            <?php
+
+                            $activityText = trim(
+                                ((string) ($activity['actor'] ?? 'System')) .
+                                ' — ' .
+                                ((string) ($activity['action'] ?? ''))
+                            );
+
+                            if (!empty($activity['remarks'])) {
+                                $activityText .= ' — ' . trim((string) $activity['remarks']);
+                            }
+
+                            $activityDate = !empty($activity['created_at'])
+                                ? date(
+                                    'M d, Y — g:i A',
+                                    strtotime((string) $activity['created_at'])
+                                )
+                                : '';
+
+                            ?>
+
                             <div class="activity-item">
 
                                 <span class="activity-dot"></span>
@@ -834,11 +1019,11 @@ $onboardingId =
                                 <div class="activity-content">
 
                                     <p>
-                                        <?= htmlspecialchars($activity['text'] ?? '') ?>
+                                        <?= htmlspecialchars($activityText) ?>
                                     </p>
 
                                     <span>
-                                        <?= htmlspecialchars($activity['date'] ?? '') ?>
+                                        <?= htmlspecialchars($activityDate) ?>
                                     </span>
 
                                 </div>
@@ -1379,7 +1564,7 @@ $onboardingId =
 
             <button
                 type="button"
-                class="modal-close"
+                class="modal-close"  
                 id="closeEditDocumentModal"
                 aria-label="Close">
                 <i class="fa-solid fa-xmark"></i>
@@ -1523,21 +1708,33 @@ $onboardingId =
 
             </div>
 
-            <div class="modal-footer">
+            <div class="modal-footer modal-footer--split">
 
                 <button
                     type="button"
-                    class="modal-cancel"
-                    id="cancelEditDocumentModal">
+                    class="modal-danger"
+                    id="deleteEditDocumentModal">
+                    <i class="fa-solid fa-trash" aria-hidden="true"></i>
                     Delete Request
                 </button>
 
-                <button
-                    type="submit"
-                    class="modal-submit">
-                    <i class="fa-solid fa-floppy-disk"></i>
-                    Save Changes
-                </button>
+                <div class="modal-footer-right">
+
+                    <button
+                        type="button"
+                        class="modal-cancel"
+                        id="cancelEditDocumentModal">
+                        Cancel
+                    </button>
+
+                    <button
+                        type="submit"
+                        class="modal-submit">
+                        <i class="fa-solid fa-floppy-disk"></i>
+                        Save Changes
+                    </button>
+
+                </div>
 
             </div>
 

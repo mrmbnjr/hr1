@@ -92,6 +92,9 @@
 
             const STATUS_ORDER = [
                 "Pending",
+                "Requested",
+                "Submitted",
+                "Awaiting Review",
                 "Approved",
                 "Rejected",
                 "Completed"
@@ -762,7 +765,16 @@
                         return "badge-red";
 
 
+                    case "Submitted":
+
+                    case "Awaiting Review":
+
+                        return "badge-blue";
+
+
                     case "Pending":
+
+                    case "Requested":
 
                     default:
 
@@ -971,6 +983,9 @@
 
             const STATUS_LABELS = {
                 Pending: "Request is waiting for HR review.",
+                Requested: "Request is waiting for the employee.",
+                Submitted: "Request is awaiting HR review.",
+                "Awaiting Review": "Request is awaiting HR review.",
                 Approved: "Request has been approved by HR.",
                 Rejected: "Request has been rejected by HR.",
                 Completed: "Request has been completed."
@@ -1076,7 +1091,7 @@
                     showHandledBy: false,
                     showRemarks: true,
                     options: function (status, data) {
-                        if (status === "Pending" && data.canReview) {
+                        if (status === "Submitted" && data.canReview) {
                             return ["Approved", "Rejected"];
                         }
                         return [];

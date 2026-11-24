@@ -229,12 +229,10 @@ class EmployeeRequests
     | including the ones an employee has already submitted back.
     |
     | status vocabulary (canonical):
-    |   Pending   -> not yet settled; submitted_at is set once the employee
-    |                submits, so "submitted, awaiting HR" is Pending +
-    |                submitted_at IS NOT NULL
+    |   Requested -> HR created the request; employee has not replied
+    |   Submitted -> employee replied; awaiting HR review
     |   Approved  -> HR confirmed the submission
-    |   Rejected  -> not accepted; returned to the employee
-    |   Completed -> the document requirement has been carried out
+    |   Rejected  -> returned to the employee for revision
     |
     */
 
@@ -331,7 +329,7 @@ class EmployeeRequests
                 ON hr_app.applicant_id = hr_ap.applicant_id
 
             ORDER BY
-                (od.submitted_at IS NOT NULL AND od.status = 'Pending') DESC,
+                (od.status = 'Submitted') DESC,
                 od.created_at DESC
         ";
 

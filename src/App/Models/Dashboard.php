@@ -471,13 +471,13 @@ class Dashboard
                 o.onboarding_status,
                 o.completed_at,
                 COALESCE(documents.total, 0) AS document_total,
-                COALESCE(documents.accepted, 0) AS document_accepted,
+                COALESCE(documents.approved, 0) AS document_approved,
                 COALESCE(documents.pending, 0) AS pending_documents,
                 (
                     SELECT od.document_name
                     FROM onboarding_documents od
                     WHERE od.onboarding_id = o.onboarding_id
-                    AND od.status = 'Pending'
+                    AND od.status IN ('Requested', 'Submitted')
                     ORDER BY od.document_id ASC
                     LIMIT 1
                 ) AS current_document
@@ -503,8 +503,8 @@ class Dashboard
                 SELECT
                     onboarding_id,
                     COUNT(*) AS total,
-                    SUM(status = 'Approved') AS accepted,
-                    SUM(status = 'Pending') AS pending
+                    SUM(status = 'Approved') AS approved,
+                    SUM(status IN ('Requested', 'Submitted')) AS pending
                 FROM onboarding_documents
                 GROUP BY onboarding_id
             ) documents
@@ -535,7 +535,7 @@ class Dashboard
             } elseif ((int) $employee['document_total'] > 0) {
                 $completedSteps = 3;
 
-                if ((int) $employee['document_accepted'] === (int) $employee['document_total']) {
+                if ((int) $employee['document_approved'] === (int) $employee['document_total']) {
                     $completedSteps++;
                 }
 

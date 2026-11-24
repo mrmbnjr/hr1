@@ -527,10 +527,11 @@ CREATE TABLE onboarding_documents (
     remarks TEXT NULL,
 
     status ENUM(
-        'Pending',
+        'Requested',
+        'Submitted',
         'Approved',
         'Rejected'
-    ) DEFAULT 'Pending',
+    ) NOT NULL DEFAULT 'Requested',
 
     -- Request workflow extensions
     request_type VARCHAR(100) NULL,
@@ -567,6 +568,30 @@ CREATE TABLE onboarding_documents (
     CONSTRAINT fk_onboarding_documents_reviewed_by
         FOREIGN KEY (reviewed_by)
         REFERENCES users(user_id)
+        ON DELETE SET NULL
+);
+
+CREATE TABLE onboarding_activity (
+    activity_id INT AUTO_INCREMENT PRIMARY KEY,
+
+    onboarding_id INT NOT NULL,
+    document_id INT NULL,
+
+    actor VARCHAR(150) NOT NULL,
+    action VARCHAR(100) NOT NULL,
+    remarks TEXT NULL,
+
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    INDEX idx_onboarding_activity_onboarding (onboarding_id, created_at),
+    INDEX idx_onboarding_activity_document (document_id),
+
+    FOREIGN KEY (onboarding_id)
+        REFERENCES onboarding(onboarding_id)
+        ON DELETE CASCADE,
+
+    FOREIGN KEY (document_id)
+        REFERENCES onboarding_documents(document_id)
         ON DELETE SET NULL
 );
 
