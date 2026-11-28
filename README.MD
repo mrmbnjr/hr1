@@ -112,6 +112,16 @@ project root is the single front controller.
 - Document requests issued by HR, submitted by the employee, then verified or rejected.
 - Backs the employee "Assigned Requests" workflow.
 
+### Teams you need to integrate with
+
+| Team | Module | What they need from you | What you may need back |
+| --- | --- | --- | --- |
+| **Team 4: Payroll & Benefits** | Payroll, Compensation, HMO/Benefits | Employee ID, position, salary and employment type (from the job offer), start date, government IDs, bank details | Confirmation that payroll and benefits enrollment is set up |
+| **Team 2: Workforce Management** | Time & Attendance, Shift & Schedule, Leave | Employee ID, position and department, start date and employment status | Shift assigned, attendance enrolled, leave balance created |
+| **Team 3: Performance & Development** | Learning/Training, Performance | Employee ID, position and start date | Required training assigned (e.g. food safety), and later the probation evaluation |
+| **Team 8: Facilities & Admin** | Document Management, Contract Management, Records Retention | The approved onboarding documents and the signed contract, for archiving | Archived reference or retention status |
+| **Team 10: Sales (POS, Audit & User Access)** | POS access, User Access | Employee ID, role, department | POS or system access granted (for cashiers, for example) |
+
 ### Employee Self-Service
 
 - Employee dashboard.
