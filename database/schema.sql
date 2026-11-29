@@ -620,6 +620,155 @@ CREATE TABLE onboarding_phases (
         ON DELETE CASCADE
 );
 
+CREATE TABLE onboarding_templates (
+    template_id INT AUTO_INCREMENT PRIMARY KEY,
+    template_name VARCHAR(150) NOT NULL,
+    position_id INT NULL,
+    is_default BOOLEAN NOT NULL DEFAULT FALSE,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_by INT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_onboarding_templates_position (position_id, is_active),
+    FOREIGN KEY (position_id) REFERENCES positions(position_id) ON DELETE CASCADE,
+    FOREIGN KEY (created_by) REFERENCES users(user_id) ON DELETE SET NULL
+);
+
+CREATE TABLE onboarding_template_phases (
+    template_phase_id INT AUTO_INCREMENT PRIMARY KEY,
+    template_id INT NOT NULL,
+    phase_number TINYINT UNSIGNED NOT NULL,
+    phase_name VARCHAR(100) NOT NULL,
+    phase_description TEXT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_onboarding_template_phase (template_id, phase_number),
+    FOREIGN KEY (template_id) REFERENCES onboarding_templates(template_id) ON DELETE CASCADE
+);
+
+CREATE TABLE onboarding_template_tasks (
+    template_task_id INT AUTO_INCREMENT PRIMARY KEY,
+    template_phase_id INT NOT NULL,
+    title VARCHAR(180) NOT NULL,
+    instructions TEXT NULL,
+    task_type ENUM(
+        'Document Upload',
+        'Form / Information',
+        'Acknowledgment',
+        'Orientation / Event',
+        'Training',
+        'Quiz / Assessment',
+        'Account Setup',
+        'HR / Internal Action',
+        'Evaluation'
+    ) NOT NULL DEFAULT 'Form / Information',
+    assigned_to ENUM('New Hire', 'HR Staff', 'Manager') NOT NULL DEFAULT 'New Hire',
+    assigned_user_id INT NULL,
+    verified_by ENUM('HR Staff', 'Manager', 'Automatic') NOT NULL DEFAULT 'HR Staff',
+    is_required BOOLEAN NOT NULL DEFAULT TRUE,
+    due_days_offset INT NULL,
+    resource_url VARCHAR(500) NULL,
+    allowed_file_types VARCHAR(255) NULL,
+    max_file_size_mb SMALLINT UNSIGNED NULL,
+    schedule_at DATETIME NULL,
+    location VARCHAR(180) NULL,
+    facilitator VARCHAR(150) NULL,
+    passing_score TINYINT UNSIGNED NULL,
+    sort_order SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    prerequisite_template_task_id INT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_onboarding_template_tasks_phase (template_phase_id, sort_order),
+    FOREIGN KEY (template_phase_id) REFERENCES onboarding_template_phases(template_phase_id) ON DELETE CASCADE,
+    FOREIGN KEY (assigned_user_id) REFERENCES users(user_id) ON DELETE SET NULL,
+    FOREIGN KEY (prerequisite_template_task_id) REFERENCES onboarding_template_tasks(template_task_id) ON DELETE SET NULL
+);
+
+CREATE TABLE onboarding_task_phases (
+    task_phase_id INT AUTO_INCREMENT PRIMARY KEY,
+    onboarding_id INT NOT NULL,
+    phase_number TINYINT UNSIGNED NOT NULL,
+    phase_name VARCHAR(100) NOT NULL,
+    phase_description TEXT NULL,
+    status ENUM('locked', 'in-progress', 'completed') NOT NULL DEFAULT 'locked',
+    unlock_reason TEXT NULL,
+    unlocked_by INT NULL,
+    unlocked_at DATETIME NULL,
+    completed_at DATETIME NULL,
+    UNIQUE KEY uq_onboarding_task_phase (onboarding_id, phase_number),
+    FOREIGN KEY (onboarding_id) REFERENCES onboarding(onboarding_id) ON DELETE CASCADE,
+    FOREIGN KEY (unlocked_by) REFERENCES users(user_id) ON DELETE SET NULL
+);
+
+CREATE TABLE onboarding_tasks (
+    task_id INT AUTO_INCREMENT PRIMARY KEY,
+    onboarding_id INT NOT NULL,
+    task_phase_id INT NOT NULL,
+    template_task_id INT NULL,
+    title VARCHAR(180) NOT NULL,
+    instructions TEXT NULL,
+    task_type ENUM(
+        'Document Upload',
+        'Form / Information',
+        'Acknowledgment',
+        'Orientation / Event',
+        'Training',
+        'Quiz / Assessment',
+        'Account Setup',
+        'HR / Internal Action',
+        'Evaluation'
+    ) NOT NULL DEFAULT 'Form / Information',
+    assigned_to ENUM('New Hire', 'HR Staff', 'Manager') NOT NULL DEFAULT 'New Hire',
+    assigned_user_id INT NULL,
+    verified_by ENUM('HR Staff', 'Manager', 'Automatic') NOT NULL DEFAULT 'HR Staff',
+    is_required BOOLEAN NOT NULL DEFAULT TRUE,
+    due_date DATE NULL,
+    resource_url VARCHAR(500) NULL,
+    allowed_file_types VARCHAR(255) NULL,
+    max_file_size_mb SMALLINT UNSIGNED NULL,
+    schedule_at DATETIME NULL,
+    location VARCHAR(180) NULL,
+    facilitator VARCHAR(150) NULL,
+    passing_score TINYINT UNSIGNED NULL,
+    sort_order SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    prerequisite_task_id INT NULL,
+    status ENUM('locked', 'not-started', 'in-progress', 'submitted', 'needs-revision', 'completed', 'waived')
+        NOT NULL DEFAULT 'locked',
+    is_removed BOOLEAN NOT NULL DEFAULT FALSE,
+    reviewer_remarks TEXT NULL,
+    waiver_reason TEXT NULL,
+    completed_at DATETIME NULL,
+    created_by INT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_onboarding_tasks_onboarding (onboarding_id, status),
+    INDEX idx_onboarding_tasks_assigned (assigned_user_id, status),
+    INDEX idx_onboarding_tasks_due (due_date, status),
+    FOREIGN KEY (onboarding_id) REFERENCES onboarding(onboarding_id) ON DELETE CASCADE,
+    FOREIGN KEY (task_phase_id) REFERENCES onboarding_task_phases(task_phase_id) ON DELETE CASCADE,
+    FOREIGN KEY (template_task_id) REFERENCES onboarding_template_tasks(template_task_id) ON DELETE SET NULL,
+    FOREIGN KEY (assigned_user_id) REFERENCES users(user_id) ON DELETE SET NULL,
+    FOREIGN KEY (prerequisite_task_id) REFERENCES onboarding_tasks(task_id) ON DELETE SET NULL,
+    FOREIGN KEY (created_by) REFERENCES users(user_id) ON DELETE SET NULL
+);
+
+CREATE TABLE onboarding_task_submissions (
+    submission_id INT AUTO_INCREMENT PRIMARY KEY,
+    task_id INT NOT NULL,
+    submitted_by INT NOT NULL,
+    response_text TEXT NULL,
+    file_path VARCHAR(500) NULL,
+    original_filename VARCHAR(255) NULL,
+    submitted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    reviewed_by INT NULL,
+    reviewed_at DATETIME NULL,
+    review_result ENUM('Approved', 'Needs Revision') NULL,
+    reviewer_remarks TEXT NULL,
+    INDEX idx_onboarding_task_submissions_task (task_id, submitted_at),
+    FOREIGN KEY (task_id) REFERENCES onboarding_tasks(task_id) ON DELETE CASCADE,
+    FOREIGN KEY (submitted_by) REFERENCES users(user_id) ON DELETE CASCADE,
+    FOREIGN KEY (reviewed_by) REFERENCES users(user_id) ON DELETE SET NULL
+);
+
 CREATE TABLE employees (
     employee_id INT AUTO_INCREMENT PRIMARY KEY,
 

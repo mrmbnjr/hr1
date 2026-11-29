@@ -1328,6 +1328,13 @@ class Applicant
                     $applicationId
             ]);
 
+            $onboardingId = (int) $this->db->lastInsertId();
+            (new OnboardingTasks())->copyTemplateForNewHire(
+                $onboardingId,
+                (int) $application['position_id'],
+                $hireDate
+            );
+
 
             /*
              * 12. Mark hired

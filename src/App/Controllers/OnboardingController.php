@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Models\Onboarding;
+use App\Models\OnboardingTasks;
 use App\Services\Auth;
 
 class OnboardingController
@@ -81,7 +82,318 @@ class OnboardingController
 
     public function tasks()
     {
+        Auth::requireRole(['ADMIN', 'HR', 'MGR', 'EMP']);
+        $tasksModel = new OnboardingTasks();
+        $role = Auth::role() ?? '';
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $this->handleTaskAction($tasksModel, $role);
+        }
+
+        $csrfToken = $this->taskCsrfToken();
+        $flash = $_SESSION['onboarding_tasks_flash'] ?? null;
+        unset($_SESSION['onboarding_tasks_flash']);
+
+        if ($role === 'EMP') {
+            $employeeId = Auth::employeeId();
+            if (!$employeeId) {
+                http_response_code(403);
+                exit('Your account is not connected to an employee record.');
+            }
+            $employeeTasks = $tasksModel->getEmployeeTasks($employeeId);
+            $taskHistoryById = $tasksModel->getEmployeeTaskHistory($employeeId);
+            $employeeTaskPhases = $tasksModel->getEmployeeTaskPhases($employeeId);
+            require BASE_PATH . '/resources/views/onboarding/tasks.php';
+            return;
+        }
+
+        $overview = $tasksModel->getOverview();
+        $hireProgress = $tasksModel->getHireProgress();
+        $taskQueue = $tasksModel->getTaskQueue((int) Auth::userId(), $role);
+        $reviewQueue = $tasksModel->getTaskQueue((int) Auth::userId(), $role, 'submitted');
+        $templates = $tasksModel->getTemplates();
+        $positions = $tasksModel->getPositions();
+        $staffUsers = $tasksModel->getAvailableStaff();
+        $selectedTemplateId = filter_input(INPUT_GET, 'template_id', FILTER_VALIDATE_INT) ?: 0;
+        $selectedTemplate = $selectedTemplateId > 0
+            ? $tasksModel->getTemplate($selectedTemplateId)
+            : null;
+        $selectedEmployeeId = filter_input(INPUT_GET, 'employee_id', FILTER_VALIDATE_INT) ?: 0;
+        $selectedHire = null;
+        foreach ($hireProgress as $hire) {
+            if ((int) ($hire['employee_id'] ?? 0) === $selectedEmployeeId) {
+                $selectedHire = $hire;
+                break;
+            }
+        }
+        $selectedHirePhases = $selectedHire
+            ? $tasksModel->getPhases((int) $selectedHire['onboarding_id'])
+            : [];
+        $selectedHireTasks = $selectedHire
+            ? $tasksModel->getOnboardingTasks((int) $selectedHire['onboarding_id'])
+            : [];
+        $taskTypes = [
+            'Document Upload', 'Form / Information', 'Acknowledgment', 'Orientation / Event',
+            'Training', 'Quiz / Assessment', 'Account Setup', 'HR / Internal Action', 'Evaluation',
+        ];
+
         require BASE_PATH . '/resources/views/onboarding/tasks.php';
+    }
+
+    public function downloadTaskSubmission(): void
+    {
+        Auth::requireRole(['ADMIN', 'HR', 'MGR', 'EMP']);
+        $submissionId = filter_input(INPUT_GET, 'submission_id', FILTER_VALIDATE_INT);
+        if (!$submissionId) {
+            http_response_code(404);
+            exit('Submission not found.');
+        }
+
+        $submission = (new OnboardingTasks())->getSubmissionForDownload((int) $submissionId);
+        if (!$submission) {
+            http_response_code(404);
+            exit('Submission not found.');
+        }
+
+        $role = Auth::role();
+        $authorized = $role === 'ADMIN'
+            || ($role === 'EMP' && Auth::employeeId() === (int) $submission['employee_id'])
+            || ($role === 'HR' && $submission['verified_by'] === 'HR Staff')
+            || ($role === 'MGR' && $submission['verified_by'] === 'Manager'
+                && ((int) ($submission['assigned_user_id'] ?? 0) === 0
+                    || (int) $submission['assigned_user_id'] === (int) Auth::userId()));
+        if (!$authorized) {
+            http_response_code(403);
+            exit('Access denied.');
+        }
+
+        $storageRoot = realpath(BASE_PATH . '/storage/uploads/onboarding-tasks');
+        $file = realpath(BASE_PATH . '/' . (string) $submission['file_path']);
+        if (
+            $storageRoot === false
+            || $file === false
+            || strpos(strtolower($file), strtolower($storageRoot . DIRECTORY_SEPARATOR)) !== 0
+            || !is_file($file)
+        ) {
+            http_response_code(404);
+            exit('Submission file not found.');
+        }
+
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($file) ?: 'application/octet-stream';
+        $filename = preg_replace('/[\r\n"]+/', '', basename((string) $submission['original_filename']));
+        header('Content-Type: ' . $mime);
+        header('Content-Length: ' . (string) filesize($file));
+        header('Content-Disposition: attachment; filename="download"; filename*=UTF-8\'\'' . rawurlencode($filename ?: 'onboarding-submission'));
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, no-store');
+        readfile($file);
+        exit;
+    }
+
+    private function handleTaskAction(OnboardingTasks $model, string $role): void
+    {
+        if (!hash_equals($this->taskCsrfToken(), (string) ($_POST['_token'] ?? ''))) {
+            http_response_code(403);
+            exit('Invalid form token. Refresh the page and try again.');
+        }
+
+        $action = trim((string) ($_POST['action'] ?? ''));
+        $userId = (int) Auth::userId();
+        $tab = trim((string) ($_POST['tab'] ?? 'progress'));
+        $templateId = (int) ($_POST['template_id'] ?? 0);
+        $employeeId = (int) ($_POST['employee_id'] ?? 0);
+
+        try {
+            switch ($action) {
+                case 'create-template':
+                    $this->requireTaskManager($role);
+                    $templateId = $model->createTemplate(
+                        (string) ($_POST['template_name'] ?? ''),
+                        (int) ($_POST['position_id'] ?? 0) ?: null,
+                        $userId
+                    );
+                    $tab = 'templates';
+                    break;
+
+                case 'add-phase':
+                    $this->requireTaskManager($role);
+                    $model->addPhase(
+                        $templateId,
+                        (string) ($_POST['phase_name'] ?? ''),
+                        (string) ($_POST['phase_description'] ?? '')
+                    );
+                    $tab = 'templates';
+                    break;
+
+                case 'save-template-task':
+                    $this->requireTaskManager($role);
+                    $model->saveTemplateTask($_POST, (int) ($_POST['template_task_id'] ?? 0) ?: null);
+                    $tab = 'templates';
+                    break;
+
+                case 'delete-template-task':
+                    $this->requireTaskManager($role);
+                    $model->deleteTemplateTask(
+                        (int) ($_POST['template_task_id'] ?? 0),
+                        $templateId
+                    );
+                    $tab = 'templates';
+                    break;
+
+                case 'move-template-task':
+                    $this->requireTaskManager($role);
+                    $model->moveTemplateTask(
+                        (int) ($_POST['template_task_id'] ?? 0),
+                        $templateId,
+                        (string) ($_POST['direction'] ?? '')
+                    );
+                    $tab = 'templates';
+                    break;
+
+                case 'add-task':
+                    $this->requireTaskManager($role);
+                    $model->addCustomTask(
+                        (int) ($_POST['onboarding_id'] ?? 0),
+                        $_POST,
+                        $userId
+                    );
+                    $tab = 'progress';
+                    break;
+
+                case 'remove-task':
+                    $this->requireTaskManager($role);
+                    $model->removeTask(
+                        (int) ($_POST['task_id'] ?? 0),
+                        (int) ($_POST['onboarding_id'] ?? 0)
+                    );
+                    $tab = 'progress';
+                    break;
+
+                case 'edit-task':
+                    $this->requireTaskManager($role);
+                    $model->updateTaskDetails(
+                        (int) ($_POST['task_id'] ?? 0),
+                        (int) ($_POST['onboarding_id'] ?? 0),
+                        $_POST
+                    );
+                    $tab = 'progress';
+                    break;
+
+                case 'task-action':
+                    $model->updateTaskStatus(
+                        (int) ($_POST['task_id'] ?? 0),
+                        (string) ($_POST['task_action'] ?? ''),
+                        $userId,
+                        $role,
+                        (string) ($_POST['remark'] ?? '')
+                    );
+                    break;
+
+                case 'unlock-phase':
+                    $this->requireTaskManager($role);
+                    $model->unlockPhase(
+                        (int) ($_POST['onboarding_id'] ?? 0),
+                        (int) ($_POST['phase_number'] ?? 0),
+                        $userId,
+                        (string) ($_POST['reason'] ?? '')
+                    );
+                    $tab = 'progress';
+                    break;
+
+                case 'update-due-date':
+                    $this->requireTaskManager($role);
+                    $model->updateTaskDueDate(
+                        (int) ($_POST['task_id'] ?? 0),
+                        (int) ($_POST['onboarding_id'] ?? 0),
+                        (string) ($_POST['due_date'] ?? '')
+                    );
+                    $tab = 'progress';
+                    break;
+
+                case 'assign-template':
+                    $this->requireTaskManager($role);
+                    $model->assignTemplate(
+                        (int) ($_POST['onboarding_id'] ?? 0),
+                        (int) ($_POST['template_id'] ?? 0)
+                    );
+                    $tab = 'progress';
+                    break;
+
+                case 'submit-task':
+                    if ($role !== 'EMP') {
+                        throw new \RuntimeException('Only the assigned new hire can submit this task.');
+                    }
+                    $employeeId = Auth::employeeId();
+                    if (!$employeeId) {
+                        throw new \RuntimeException('Your account is not connected to an employee record.');
+                    }
+                    $model->submitTask(
+                        (int) ($_POST['task_id'] ?? 0),
+                        $employeeId,
+                        (string) ($_POST['response_text'] ?? ''),
+                        $_FILES['task_file'] ?? null,
+                        isset($_POST['acknowledged'])
+                    );
+                    $tab = 'progress';
+                    break;
+
+                case 'start-task':
+                    if ($role !== 'EMP' || !Auth::employeeId()) {
+                        throw new \RuntimeException('Only the assigned new hire can start this task.');
+                    }
+                    $model->startTask(
+                        (int) ($_POST['task_id'] ?? 0),
+                        (int) Auth::employeeId()
+                    );
+                    $employeeId = (int) Auth::employeeId();
+                    $tab = 'progress';
+                    break;
+
+                default:
+                    throw new \RuntimeException('Unsupported onboarding task action.');
+            }
+            $_SESSION['onboarding_tasks_flash'] = ['type' => 'success', 'message' => 'Task changes saved.'];
+        } catch (\PDOException $e) {
+            error_log('Onboarding task database action failed: ' . $e->getMessage());
+            $_SESSION['onboarding_tasks_flash'] = [
+                'type' => 'error',
+                'message' => 'The task action could not be completed because of a database error. Please try again or contact an administrator.'
+            ];
+        } catch (\RuntimeException $e) {
+            $_SESSION['onboarding_tasks_flash'] = ['type' => 'error', 'message' => $e->getMessage()];
+        } catch (\Throwable $e) {
+            error_log('Onboarding task action failed: ' . $e->getMessage());
+            $_SESSION['onboarding_tasks_flash'] = [
+                'type' => 'error',
+                'message' => 'The task action could not be completed. Please try again or contact an administrator.'
+            ];
+        }
+
+        $query = '?page=onboarding&section=tasks&tab=' . rawurlencode($tab);
+        if ($templateId > 0) {
+            $query .= '&template_id=' . $templateId;
+        }
+        if ($employeeId > 0) {
+            $query .= '&employee_id=' . $employeeId;
+        }
+        header('Location: ' . url($query));
+        exit;
+    }
+
+    private function requireTaskManager(string $role): void
+    {
+        if (!in_array($role, ['ADMIN', 'HR'], true)) {
+            throw new \RuntimeException('Only HR can manage onboarding templates and task assignments.');
+        }
+    }
+
+    private function taskCsrfToken(): string
+    {
+        if (empty($_SESSION['onboarding_tasks_token'])) {
+            $_SESSION['onboarding_tasks_token'] = bin2hex(random_bytes(32));
+        }
+
+        return (string) $_SESSION['onboarding_tasks_token'];
     }
 
     /*
@@ -279,7 +591,8 @@ class OnboardingController
 
         $canCompleteOnboarding =
             $documentProgress['total'] > 0
-            && $documentProgress['approved'] === $documentProgress['total'];
+            && $documentProgress['approved'] === $documentProgress['total']
+            && (new OnboardingTasks())->areRequiredTasksComplete($onboardingId);
 
         $canManageOnboarding = Auth::hasAnyRole(['ADMIN', 'HR']);
         $showApplicationSummary = $canManageOnboarding;

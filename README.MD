@@ -108,7 +108,9 @@ project root is the single front controller.
 
 ### Onboarding
 
-- Onboarding phases per hire.
+- Position-based onboarding templates copied to each new hire at hire confirmation.
+- HR manages template phases and task details; task changes on an existing hire are separate from the template.
+- Task submissions support review, revision remarks, waivers, due dates, prerequisites, and early phase unlocks.
 - Document requests issued by HR, submitted by the employee, then verified or rejected.
 - Backs the employee "Assigned Requests" workflow.
 
@@ -557,13 +559,15 @@ hr1/                          # Subdomain document root
 
 ## Database
 
-`schema.sql` defines **25 tables**, including:
+`schema.sql` defines **32 tables**, including:
 
 `roles`, `users`, `login_otps`, `password_reset_codes`, `password_reset_requests`,
 `departments`, `positions`, `job_postings`, `applicants`, `applications`,
 `application_validations`, `ai_screening`, `interviews`, `interview_evaluations`,
 `hiring_requirements`, `job_offers`, `application_timeline`, `onboarding`,
-`onboarding_documents`, `onboarding_phases`, `employees`, `employee_number_sequence`,
+`onboarding_documents`, `onboarding_phases`, `onboarding_templates`,
+`onboarding_template_phases`, `onboarding_template_tasks`, `onboarding_task_phases`,
+`onboarding_tasks`, `onboarding_task_submissions`, `employees`, `employee_number_sequence`,
 `activity_logs`, `employee_requests`, `academic_document_evaluations`.
 
 ### Demo accounts (`seed.sql`)
@@ -596,6 +600,7 @@ generates synthetic candidates so the demo has data to rank.
 - `20261018_add_application_timeline.sql`
 - `20261019_add_salary_range_to_job_postings.sql`
 - `20261028_align_applicant_workflow.sql` — repeatable interview rounds and the Withdrawn terminal status
+- `20261129_add_onboarding_task_templates.sql` — onboarding task templates, per-hire task copies, and submissions
 
 ---
 

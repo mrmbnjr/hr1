@@ -49,6 +49,11 @@ $onboardingSection = in_array($_GET['section'] ?? '', $validSections, true)
         <?php if ($isEmployee): ?>
             <p class="sidebar-title">Self-Service</p>
 
+            <a href="?page=onboarding&section=tasks" class="<?= $currentPage === 'onboarding' && ($_GET['section'] ?? '') === 'tasks' ? 'active' : '' ?>">
+                <i class="fa-solid fa-list-check"></i>
+                <span>My Onboarding</span>
+            </a>
+
             <a href="?page=my-requests" class="<?= $activeClass('my-requests') ?>">
                 <i class="fa-solid fa-file-circle-plus"></i>
                 <span>My Requests</span>

@@ -1305,6 +1305,21 @@ class Onboarding
             ];
         }
 
+        $taskCheck = $this->db->prepare("
+            SELECT COUNT(*)
+            FROM onboarding_tasks
+            WHERE onboarding_id = ? AND is_removed = FALSE
+                AND is_required = TRUE
+                AND status NOT IN ('completed', 'waived')
+        ");
+        $taskCheck->execute([$onboardingId]);
+        if ((int) $taskCheck->fetchColumn() > 0) {
+            return [
+                'success' => false,
+                'message' => 'All required onboarding tasks must be completed or waived before onboarding can be completed.'
+            ];
+        }
+
         $stmt = $this->db->prepare("
             UPDATE onboarding
             SET

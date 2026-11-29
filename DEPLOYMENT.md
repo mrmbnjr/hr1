@@ -32,6 +32,10 @@ For an existing installation, also run `database/migrations/20261004_add_departm
 once to add the department Active/Inactive status used by the Department overview.
 For an existing installation, run `database/migrations/20261028_align_applicant_workflow.sql` once to enable
 multiple interview rounds and the Withdrawn application status.
+For onboarding task templates and per-hire task checklists, run
+`database/migrations/20261129_add_onboarding_task_templates.sql` once. The migration also
+adds the standard template and initializes active existing onboarding records; do not run it
+against production without a backup and the usual change approval.
 
 ## 5. Upload the files
 Upload the **contents** of the `hr1` folder (not the folder itself) into the subdomain folder.

@@ -478,6 +478,12 @@ switch ($page) {
 
         break;
 
+    case 'onboarding-task-file':
+
+        (new OnboardingController())->downloadTaskSubmission();
+
+        break;
+
 
     case 'onboarding-view':
 
