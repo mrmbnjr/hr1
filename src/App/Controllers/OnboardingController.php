@@ -22,12 +22,8 @@ class OnboardingController
                 $this->tasks();
                 break;
 
-            case 'document-review':
-                $this->documentReview();
-                break;
-
-            case 'setup':
-                $this->setup();
+            case 'inbox':
+                $this->inbox();
                 break;
 
             case 'new-hires':
@@ -90,24 +86,13 @@ class OnboardingController
 
     /*
     |--------------------------------------------------------------------------
-    | DOCUMENT REVIEW
+    | INBOX
     |--------------------------------------------------------------------------
     */
 
-    public function documentReview()
+    public function inbox()
     {
-        require BASE_PATH . '/resources/views/onboarding/document-review.php';
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | SETUP
-    |--------------------------------------------------------------------------
-    */
-
-    public function setup()
-    {
-        require BASE_PATH . '/resources/views/onboarding/setup.php';
+        require BASE_PATH . '/resources/views/onboarding/inbox.php';
     }
 
     /*
