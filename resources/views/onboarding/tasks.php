@@ -9,7 +9,29 @@ $pageTitle = 'Onboarding Tasks';
 $pageCSS = 'onboarding.css';
 $pageJS = 'onboarding-tasks.js';
 $pageDescription = 'Manage onboarding phases and tasks.';
-require BASE_PATH . '/resources/views/onboarding/_task-config.php';
+
+$escape = static fn($value): string => htmlspecialchars((string) ($value ?? ''), ENT_QUOTES, 'UTF-8');
+$taskStatusLabels = [
+    'locked' => 'Locked',
+    'not-started' => 'Not Started',
+    'in-progress' => 'In Progress',
+    'submitted' => 'Submitted',
+    'needs-revision' => 'Needs Revision',
+    'completed' => 'Completed',
+    'waived' => 'Waived',
+];
+$taskTypeIcons = [
+    'Document Upload' => 'fa-file-arrow-up',
+    'Form / Information' => 'fa-rectangle-list',
+    'Acknowledgment' => 'fa-file-signature',
+    'Orientation / Event' => 'fa-calendar-check',
+    'Training' => 'fa-graduation-cap',
+    'Quiz / Assessment' => 'fa-clipboard-question',
+    'Account Setup' => 'fa-user-gear',
+    'HR / Internal Action' => 'fa-user-shield',
+    'Evaluation' => 'fa-chart-line',
+];
+$taskTypeIcon = static fn($type): string => $taskTypeIcons[(string) $type] ?? 'fa-list-check';
 
 require BASE_PATH . '/resources/views/includes/header.php';
 require BASE_PATH . '/resources/views/includes/sidebar.php';
@@ -19,7 +41,7 @@ require BASE_PATH . '/resources/views/includes/sidebar.php';
     <?php require BASE_PATH . '/resources/views/includes/navbar.php'; ?>
 
     <main class="onboarding-page onboarding-tasks-page<?= ($role ?? '') !== 'EMP' ? ' ot-hr' : '' ?>">
-        <?php require BASE_PATH . '/resources/views/onboarding/_task-flash.php'; ?>
+        <?php require BASE_PATH . '/resources/views/components/_alert.php'; ?>
 
         <?php if (($role ?? '') === 'EMP'): ?>
             <?php
