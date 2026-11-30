@@ -2542,6 +2542,77 @@
     border-radius: 11px;
 }
 
+.onboarding-task-review-page .task-review-header-stat {
+    display: grid;
+    min-width: 170px;
+    gap: 2px;
+    text-align: right;
+}
+
+.onboarding-task-review-page .task-review-header-stat strong {
+    color: var(--heading);
+    font-family: var(--font-heading);
+    font-size: 28px;
+    line-height: 1;
+}
+
+.onboarding-task-review-page .task-review-header-stat span {
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.onboarding-task-review-page .task-review-empty {
+    min-height: 330px;
+    justify-content: center;
+}
+
+.onboarding-task-review-page .task-review-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.onboarding-task-review-page .task-review-card {
+    display: grid;
+    align-content: start;
+}
+
+.onboarding-task-review-page .task-review-card-heading {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.onboarding-task-review-page .task-review-card-heading .employee-avatar {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+}
+
+.onboarding-task-review-page .task-submission-response {
+    display: grid;
+    gap: 5px;
+}
+
+.onboarding-task-review-page .task-submission-response p {
+    margin: 0;
+}
+
+.onboarding-task-review-page .task-review-form {
+    display: grid;
+    gap: 8px;
+}
+
+.onboarding-task-review-page .task-review-form textarea {
+    width: 100%;
+    resize: vertical;
+}
+
+.onboarding-task-review-page .task-review-actions {
+    display: flex;
+    flex-wrap: wrap;
+}
+
 .task-review-card-heading {
     align-items: flex-start;
 }
@@ -4355,3 +4426,31 @@
 .ot-hr .ot-chip { box-sizing: border-box; }
 .ot-hr .ot-unlock input { box-sizing: border-box; width: 100%; min-width: 0; }
 @media (max-width: 700px) { .ot-hr .ot-unlock input { flex: none; } }
+
+@media (max-width: 980px) {
+    .onboarding-task-review-page .task-review-list {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 700px) {
+    .onboarding-task-review-page .ot-hero {
+        align-items: flex-start;
+    }
+
+    .onboarding-task-review-page .task-review-header-stat {
+        min-width: 0;
+        text-align: left;
+    }
+
+    .onboarding-task-review-page .task-review-card-heading,
+    .onboarding-task-review-page .task-review-actions {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .onboarding-task-review-page .task-review-actions .btn-danger,
+    .onboarding-task-review-page .task-review-actions .btn-primary {
+        width: 100%;
+    }
+}

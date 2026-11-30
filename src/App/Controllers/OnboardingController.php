@@ -449,6 +449,61 @@ class OnboardingController
 
     public function taskReview()
     {
+        Auth::requireRole(['ADMIN', 'HR', 'MGR']);
+        $tasksModel = new OnboardingTasks();
+        $role = Auth::role() ?? '';
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            if (!hash_equals($this->taskCsrfToken(), (string) ($_POST['_token'] ?? ''))) {
+                http_response_code(403);
+                exit('Invalid form token. Refresh the page and try again.');
+            }
+
+            try {
+                $tasksModel->updateTaskStatus(
+                    (int) ($_POST['task_id'] ?? 0),
+                    (string) ($_POST['task_action'] ?? ''),
+                    (int) Auth::userId(),
+                    $role,
+                    (string) ($_POST['remark'] ?? '')
+                );
+                $_SESSION['onboarding_tasks_flash'] = [
+                    'type' => 'success',
+                    'message' => 'Task review saved.'
+                ];
+            } catch (\PDOException $e) {
+                error_log('Onboarding task review database action failed: ' . $e->getMessage());
+                $_SESSION['onboarding_tasks_flash'] = [
+                    'type' => 'error',
+                    'message' => 'The review could not be saved because of a database error. Please try again.'
+                ];
+            } catch (\RuntimeException $e) {
+                $_SESSION['onboarding_tasks_flash'] = [
+                    'type' => 'error',
+                    'message' => $e->getMessage()
+                ];
+            } catch (\Throwable $e) {
+                error_log('Onboarding task review action failed: ' . $e->getMessage());
+                $_SESSION['onboarding_tasks_flash'] = [
+                    'type' => 'error',
+                    'message' => 'The task review could not be completed. Please try again.'
+                ];
+            }
+
+            header('Location: ' . url('?page=onboarding&section=task-review'));
+            exit;
+        }
+
+        $csrfToken = $this->taskCsrfToken();
+        $flash = $_SESSION['onboarding_tasks_flash'] ?? null;
+        unset($_SESSION['onboarding_tasks_flash']);
+        $reviewQueue = $tasksModel->getTaskQueue((int) Auth::userId(), $role, 'submitted');
+        $latestSubmissions = [];
+        foreach ($reviewQueue as $task) {
+            $submission = $tasksModel->getLatestSubmission((int) $task['task_id']);
+            $latestSubmissions[(int) $task['task_id']] = $submission;
+        }
+
         require BASE_PATH . '/resources/views/onboarding/task-review.php';
     }
 
