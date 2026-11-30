@@ -13,7 +13,7 @@
 --     Applicant Management      applicants, applications, application_validations,
 --                               ai_screening, academic_document_evaluations
 --     Recruitment Management    departments, positions, job_postings, interviews
---     New Hire Onboarding       onboarding, onboarding_phases, onboarding_documents
+--     New Hire Onboarding       onboarding, onboarding_task_phases, onboarding_documents
 --   Core HR
 --     Core Human Capital Mgmt   roles, users, employees, employee_number_sequence
 --     Employee Self-Service     employee_requests, password_reset_requests
@@ -613,42 +613,12 @@ INSERT INTO interviews (
 
 INSERT INTO onboarding (
     application_id, orientation_date, started_at, completed_at,
-    onboarding_status, system_access_setup_completed,
-    orientation_setup_completed, document_submission_completed,
-    document_verification_completed, remarks
+    onboarding_status, remarks
 ) VALUES
-(3, DATE_SUB(CURDATE(), INTERVAL 148 DAY), DATE_SUB(CURDATE(), INTERVAL 150 DAY), DATE_SUB(CURDATE(), INTERVAL 145 DAY), 'Completed',   TRUE,  TRUE,  TRUE,  TRUE,  'Completed orientation and all document checks.'),
-(2, DATE_SUB(CURDATE(), INTERVAL 108 DAY), DATE_SUB(CURDATE(), INTERVAL 110 DAY), DATE_SUB(CURDATE(), INTERVAL 105 DAY), 'Completed',   TRUE,  TRUE,  TRUE,  TRUE,  'Completed orientation and all document checks.'),
-(1, DATE_SUB(CURDATE(), INTERVAL 18 DAY),  DATE_SUB(CURDATE(), INTERVAL 20 DAY),  NULL,                                'In Progress', TRUE,  TRUE,  FALSE, FALSE, 'Attended orientation; remaining pre-employment documents are pending.'),
-(4, NULL,                                  NULL,                                  NULL,                                'Pending',     FALSE, FALSE, FALSE, FALSE, 'Newly hired; onboarding checklist has not been started yet.');
-
-INSERT INTO onboarding_phases (
-    onboarding_id, phase_number, phase_name, phase_description, status, completed_at
-) VALUES
--- Rafael — completed
-(1, 1, 'System & Access Setup',       'Employee account and access are created.',    'completed', DATE_SUB(@now, INTERVAL 150 DAY)),
-(1, 2, 'Orientation & Setup',         'Employee attends the orientation session.',   'completed', DATE_SUB(@now, INTERVAL 148 DAY)),
-(1, 3, 'Document Submission',         'Employee submits all required documents.',    'completed', DATE_SUB(@now, INTERVAL 148 DAY)),
-(1, 4, 'Document Verification',       'HR verifies submitted documents.',            'completed', DATE_SUB(@now, INTERVAL 146 DAY)),
-(1, 5, 'Final Onboarding Completion', 'System confirms all onboarding requirements.','completed', DATE_SUB(@now, INTERVAL 145 DAY)),
--- Maria — completed
-(2, 1, 'System & Access Setup',       'Employee account and access are created.',    'completed', DATE_SUB(@now, INTERVAL 110 DAY)),
-(2, 2, 'Orientation & Setup',         'Employee attends the orientation session.',   'completed', DATE_SUB(@now, INTERVAL 108 DAY)),
-(2, 3, 'Document Submission',         'Employee submits all required documents.',    'completed', DATE_SUB(@now, INTERVAL 108 DAY)),
-(2, 4, 'Document Verification',       'HR verifies submitted documents.',            'completed', DATE_SUB(@now, INTERVAL 106 DAY)),
-(2, 5, 'Final Onboarding Completion', 'System confirms all onboarding requirements.','completed', DATE_SUB(@now, INTERVAL 105 DAY)),
--- Juan — in progress
-(3, 1, 'System & Access Setup',       'Employee account and access are created.',    'completed',   DATE_SUB(@now, INTERVAL 20 DAY)),
-(3, 2, 'Orientation & Setup',         'Employee attends the orientation session.',   'completed',   DATE_SUB(@now, INTERVAL 18 DAY)),
-(3, 3, 'Document Submission',         'Employee submits all required documents.',    'in-progress', NULL),
-(3, 4, 'Document Verification',       'HR verifies submitted documents.',            'pending',     NULL),
-(3, 5, 'Final Onboarding Completion', 'System confirms all onboarding requirements.','pending',     NULL),
--- Sofia — pending
-(4, 1, 'System & Access Setup',       'Employee account and access are created.',    'pending', NULL),
-(4, 2, 'Orientation & Setup',         'Employee attends the orientation session.',   'pending', NULL),
-(4, 3, 'Document Submission',         'Employee submits all required documents.',    'pending', NULL),
-(4, 4, 'Document Verification',       'HR verifies submitted documents.',            'pending', NULL),
-(4, 5, 'Final Onboarding Completion', 'System confirms all onboarding requirements.','pending', NULL);
+(3, DATE_SUB(CURDATE(), INTERVAL 148 DAY), DATE_SUB(CURDATE(), INTERVAL 150 DAY), DATE_SUB(CURDATE(), INTERVAL 145 DAY), 'Completed', 'Completed orientation and all document checks.'),
+(2, DATE_SUB(CURDATE(), INTERVAL 108 DAY), DATE_SUB(CURDATE(), INTERVAL 110 DAY), DATE_SUB(CURDATE(), INTERVAL 105 DAY), 'Completed', 'Completed orientation and all document checks.'),
+(1, DATE_SUB(CURDATE(), INTERVAL 18 DAY),  DATE_SUB(CURDATE(), INTERVAL 20 DAY),  NULL,                                'In Progress', 'Attended orientation; remaining pre-employment documents are pending.'),
+(4, NULL,                                  NULL,                                  NULL,                                'Pending', 'Newly hired; onboarding checklist has not been started yet.');
 
 -- assigned_by: 1 = admin (Rafael / Maria), 3 = Maria HR (Juan / Sofia).
 -- file_path and review columns are filled by the UPDATE block in section 10.

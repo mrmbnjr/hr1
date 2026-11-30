@@ -1093,11 +1093,6 @@ class HumanCapital
                 o.orientation_date,
                 o.started_at,
 
-                o.system_access_setup_completed,
-                o.orientation_setup_completed,
-                o.document_submission_completed,
-                o.document_verification_completed,
-
                 e.employee_id,
                 e.employee_number,
                 e.hire_date,
@@ -1134,29 +1129,30 @@ class HumanCapital
 
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        $steps = [
-            'system_access_setup_completed'   => 'System access setup',
-            'orientation_setup_completed'     => 'Orientation setup',
-            'document_submission_completed'   => 'Document submission',
-            'document_verification_completed' => 'Document verification',
-        ];
-
         foreach ($rows as &$row) {
-
-            $done     = 0;
+            $phaseStmt = $this->db->prepare("
+                SELECT phase_name, status
+                FROM onboarding_task_phases
+                WHERE onboarding_id = ?
+                ORDER BY phase_number
+            ");
+            $phaseStmt->execute([(int) $row['onboarding_id']]);
+            $phaseRows = $phaseStmt->fetchAll(PDO::FETCH_ASSOC);
+            $done = 0;
             $nextStep = null;
-
-            foreach ($steps as $column => $label) {
-                if (!empty($row[$column])) {
+            foreach ($phaseRows as $phase) {
+                if (($phase['status'] ?? '') === 'completed') {
                     $done++;
-                } elseif ($nextStep === null) {
-                    $nextStep = $label;
+                } elseif ($nextStep === null && ($phase['status'] ?? '') !== 'locked') {
+                    $nextStep = (string) $phase['phase_name'];
                 }
             }
 
             $row['steps_done']  = $done;
-            $row['steps_total'] = count($steps);
-            $row['progress']    = (int) round($done / count($steps) * 100);
+            $row['steps_total'] = count($phaseRows);
+            $row['progress']    = count($phaseRows) > 0
+                ? (int) round($done / count($phaseRows) * 100)
+                : 0;
             $row['next_step']   = $nextStep;
         }
 
@@ -1772,11 +1768,6 @@ class HumanCapital
                 o.orientation_date,
                 o.started_at,
 
-                o.system_access_setup_completed,
-                o.orientation_setup_completed,
-                o.document_submission_completed,
-                o.document_verification_completed,
-
                 e.employee_id,
                 e.employee_number,
                 e.hire_date,
@@ -1813,29 +1804,30 @@ class HumanCapital
 
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        $steps = [
-            'system_access_setup_completed'   => 'System access setup',
-            'orientation_setup_completed'     => 'Orientation setup',
-            'document_submission_completed'   => 'Document submission',
-            'document_verification_completed' => 'Document verification',
-        ];
-
         foreach ($rows as &$row) {
-
-            $done     = 0;
+            $phaseStmt = $this->db->prepare("
+                SELECT phase_name, status
+                FROM onboarding_task_phases
+                WHERE onboarding_id = ?
+                ORDER BY phase_number
+            ");
+            $phaseStmt->execute([(int) $row['onboarding_id']]);
+            $phaseRows = $phaseStmt->fetchAll(PDO::FETCH_ASSOC);
+            $done = 0;
             $nextStep = null;
-
-            foreach ($steps as $column => $label) {
-                if (!empty($row[$column])) {
+            foreach ($phaseRows as $phase) {
+                if (($phase['status'] ?? '') === 'completed') {
                     $done++;
-                } elseif ($nextStep === null) {
-                    $nextStep = $label;
+                } elseif ($nextStep === null && ($phase['status'] ?? '') !== 'locked') {
+                    $nextStep = (string) $phase['phase_name'];
                 }
             }
 
             $row['steps_done']  = $done;
-            $row['steps_total'] = count($steps);
-            $row['progress']    = (int) round($done / count($steps) * 100);
+            $row['steps_total'] = count($phaseRows);
+            $row['progress']    = count($phaseRows) > 0
+                ? (int) round($done / count($phaseRows) * 100)
+                : 0;
             $row['next_step']   = $nextStep;
         }
 

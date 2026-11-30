@@ -1324,9 +1324,7 @@ class Onboarding
             UPDATE onboarding
             SET
                 onboarding_status = 'Completed',
-                completed_at = ?,
-                document_submission_completed = 1,
-                document_verification_completed = 1
+                completed_at = ?
             WHERE onboarding_id = ?
         ");
 
@@ -1361,18 +1359,18 @@ class Onboarding
     {
         $stmt = $this->db->prepare("
             SELECT
-                phase_id,
+                task_phase_id AS phase_id,
                 onboarding_id,
                 phase_number,
                 phase_name,
                 phase_description,
-                status,
+                CASE status
+                    WHEN 'locked' THEN 'pending'
+                    ELSE status
+                END AS status,
                 completed_at
-
-            FROM onboarding_phases
-
+            FROM onboarding_task_phases
             WHERE onboarding_id = ?
-
             ORDER BY phase_number ASC
         ");
 
@@ -1402,23 +1400,30 @@ class Onboarding
             return false;
         }
 
-        $completedAt = (strtolower($status) === 'completed')
+        $normalizedStatus = strtolower($status);
+        $taskStatus = $normalizedStatus === 'pending'
+            ? 'locked'
+            : $normalizedStatus;
+        $completedAt = $normalizedStatus === 'completed'
+            ? date('Y-m-d H:i:s')
+            : null;
+        $unlockedAt = $normalizedStatus === 'in-progress'
             ? date('Y-m-d H:i:s')
             : null;
 
         $stmt = $this->db->prepare("
-            UPDATE onboarding_phases
-
+            UPDATE onboarding_task_phases
             SET status = ?,
-                completed_at = ?
-
+                completed_at = ?,
+                unlocked_at = COALESCE(?, unlocked_at)
             WHERE onboarding_id = ?
             AND phase_number = ?
         ");
 
         return $stmt->execute([
-            strtolower($status),
+            $taskStatus,
             $completedAt,
+            $unlockedAt,
             $onboardingId,
             $phaseNumber
         ]);
@@ -1494,7 +1499,7 @@ class Onboarding
     {
         // Check if phases already exist
         $stmt = $this->db->prepare("
-            SELECT COUNT(*) FROM onboarding_phases
+            SELECT COUNT(*) FROM onboarding_task_phases
             WHERE onboarding_id = ?
         ");
 
@@ -1534,20 +1539,23 @@ class Onboarding
 
         foreach ($phases as $phase) {
             $stmt = $this->db->prepare("
-                INSERT INTO onboarding_phases (
+                INSERT INTO onboarding_task_phases (
                     onboarding_id,
                     phase_number,
                     phase_name,
                     phase_description,
-                    status
-                ) VALUES (?, ?, ?, ?, 'pending')
+                    status,
+                    unlocked_at
+                ) VALUES (?, ?, ?, ?, ?, ?)
             ");
 
             $stmt->execute([
                 $onboardingId,
                 $phase['number'],
                 $phase['name'],
-                $phase['description']
+                $phase['description'],
+                $phase['number'] === 1 ? 'in-progress' : 'locked',
+                $phase['number'] === 1 ? date('Y-m-d H:i:s') : null
             ]);
         }
 

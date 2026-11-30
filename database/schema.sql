@@ -504,11 +504,6 @@ CREATE TABLE onboarding (
         'Overdue'
     ) DEFAULT 'Pending',
 
-    system_access_setup_completed BOOLEAN NOT NULL DEFAULT FALSE,
-    orientation_setup_completed BOOLEAN NOT NULL DEFAULT FALSE,
-    document_submission_completed BOOLEAN NOT NULL DEFAULT FALSE,
-    document_verification_completed BOOLEAN NOT NULL DEFAULT FALSE,
-
     remarks TEXT,
 
     FOREIGN KEY (application_id)
@@ -593,31 +588,6 @@ CREATE TABLE onboarding_activity (
     FOREIGN KEY (document_id)
         REFERENCES onboarding_documents(document_id)
         ON DELETE SET NULL
-);
-
-CREATE TABLE onboarding_phases (
-    phase_id INT AUTO_INCREMENT PRIMARY KEY,
-    onboarding_id INT NOT NULL,
-
-    phase_number INT NOT NULL,
-    phase_name VARCHAR(100) NOT NULL,
-    phase_description TEXT,
-
-    status ENUM(
-        'pending',
-        'in-progress',
-        'completed'
-    ) DEFAULT 'pending',
-
-    completed_at TIMESTAMP NULL DEFAULT NULL,
-
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-
-    UNIQUE KEY uq_onboarding_phase (onboarding_id, phase_number),
-    FOREIGN KEY (onboarding_id)
-        REFERENCES onboarding(onboarding_id)
-        ON DELETE CASCADE
 );
 
 CREATE TABLE onboarding_templates (

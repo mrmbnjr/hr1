@@ -107,17 +107,7 @@ class OnboardingController
             return;
         }
 
-        $overview = $tasksModel->getOverview();
         $hireProgress = $tasksModel->getHireProgress();
-        $taskQueue = $tasksModel->getTaskQueue((int) Auth::userId(), $role);
-        $reviewQueue = $tasksModel->getTaskQueue((int) Auth::userId(), $role, 'submitted');
-        $templates = $tasksModel->getTemplates();
-        $positions = $tasksModel->getPositions();
-        $staffUsers = $tasksModel->getAvailableStaff();
-        $selectedTemplateId = filter_input(INPUT_GET, 'template_id', FILTER_VALIDATE_INT) ?: 0;
-        $selectedTemplate = $selectedTemplateId > 0
-            ? $tasksModel->getTemplate($selectedTemplateId)
-            : null;
         $selectedEmployeeId = filter_input(INPUT_GET, 'employee_id', FILTER_VALIDATE_INT) ?: 0;
         $selectedHire = null;
         foreach ($hireProgress as $hire) {
@@ -137,6 +127,23 @@ class OnboardingController
             'Training', 'Quiz / Assessment', 'Account Setup', 'HR / Internal Action', 'Evaluation',
         ];
 
+        if ($selectedHire) {
+            $templates = $tasksModel->getTemplates();
+            $staffUsers = $tasksModel->getAvailableStaff();
+            require BASE_PATH . '/resources/views/onboarding/manage-tasks.php';
+            return;
+        }
+
+        $selectedTemplateId = filter_input(INPUT_GET, 'template_id', FILTER_VALIDATE_INT) ?: 0;
+        $selectedTemplate = $selectedTemplateId > 0
+            ? $tasksModel->getTemplate($selectedTemplateId)
+            : null;
+        $overview = $tasksModel->getOverview();
+        $taskQueue = $tasksModel->getTaskQueue((int) Auth::userId(), $role);
+        $reviewQueue = $tasksModel->getTaskQueue((int) Auth::userId(), $role, 'submitted');
+        $templates = $tasksModel->getTemplates();
+        $positions = $tasksModel->getPositions();
+        $staffUsers = $tasksModel->getAvailableStaff();
         require BASE_PATH . '/resources/views/onboarding/tasks.php';
     }
 
