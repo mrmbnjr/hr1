@@ -836,6 +836,12 @@
     animation: pulse-step 2s infinite;
 }
 
+.progress-step.upcoming .step-marker {
+    border-color: var(--gold);
+    background: var(--cream);
+    color: var(--gold-dark);
+}
+
 .progress-step.in-progress:not(:last-child)::after {
     background: var(--gold-dark);
 }
@@ -878,9 +884,17 @@
     line-height: 1.5;
 }
 
+.step-task-progress {
+    display: inline-block;
+    margin-top: .35rem;
+    color: var(--accent);
+    font-size: .72rem;
+    font-weight: 700;
+}
+
 
 /* =========================================================
-   DOCUMENT CHECKLIST
+   TASK AND DOCUMENT CHECKLISTS
 ========================================================= */
 
 .request-document-btn {
@@ -915,6 +929,94 @@
 
 .document-list {
     border-top: 1px solid var(--border);
+}
+
+.task-overview-list {
+    border-top: 1px solid var(--border);
+}
+
+.task-overview-item {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .75rem;
+    padding: .8rem 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.task-overview-item:last-child {
+    border-bottom: none;
+}
+
+.task-overview-icon {
+    width: 38px;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 11px;
+    background: var(--cream);
+    color: var(--gold-dark);
+}
+
+.task-overview-info {
+    min-width: 0;
+}
+
+.task-overview-info h3 {
+    margin: 0;
+    color: var(--ink);
+    font-size: .82rem;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.task-overview-info span {
+    display: block;
+    margin-top: .2rem;
+    color: var(--ink-soft);
+    font-size: .7rem;
+}
+
+.task-overview-status {
+    padding: .38rem .6rem;
+    border-radius: 999px;
+    background: var(--badge-gray-bg);
+    color: var(--badge-gray-fg);
+    font-size: .65rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.task-overview-status.completed,
+.task-overview-status.waived {
+    background: var(--badge-green-bg);
+    color: var(--badge-green-fg);
+}
+
+.task-overview-status.submitted {
+    background: var(--badge-blue-bg);
+    color: var(--badge-blue-fg);
+}
+
+.task-overview-status.needs-revision {
+    background: var(--badge-red-bg);
+    color: var(--badge-red-fg);
+}
+
+.task-overview-link {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    margin-top: .85rem;
+    color: var(--maroon);
+    font-size: .8rem;
+    font-weight: 800;
+    text-decoration: none;
+}
+
+.task-overview-link:hover {
+    color: var(--maroon-dark);
 }
 
 .document-item {

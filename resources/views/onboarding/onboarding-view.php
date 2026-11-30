@@ -21,30 +21,14 @@ if (!isset($_SESSION['user_id'])) {
 | The controller provides:
 |
 | $employee
-| $progress
-| $progressSteps
-| $documents
-| $documentProgress
+| $onboardingTaskPhases
 | $activities
 |
 */
 
 $employee = $employee ?? [];
 
-$progress = (int) ($progress ?? 0);
-
-$progressSteps = $progressSteps ?? [];
-
-$documents = $documents ?? [];
-
-$documentProgress = $documentProgress ?? [
-    'total'     => 0,
-    'requested' => 0,
-    'submitted' => 0,
-    'approved'  => 0,
-    'rejected'  => 0,
-    'overdue'   => 0,
-];
+$onboardingTaskPhases = $onboardingTaskPhases ?? [];
 
 $activities = $activities ?? [];
 
@@ -136,26 +120,6 @@ if (!empty($employee['start_date'])) {
     }
 }
 
-$daysUntilStart = null;
-$daysUntilStartNote = 'Start date unavailable';
-
-if (!empty($employee['start_date'])) {
-
-    try {
-        $start = new DateTime((string) $employee['start_date']);
-        $today = new DateTime('today');
-        $days = (int) $today->diff($start)->format('%r%a');
-
-        $daysUntilStart = max(0, $days);
-        $daysUntilStartNote = $days > 0
-            ? 'Until start date'
-            : ($days === 0 ? 'Starts today' : 'Start date passed');
-    } catch (Throwable $e) {
-        $daysUntilStart = null;
-    }
-}
-
-
 $orientationDate = '';
 
 if (!empty($employee['orientation_date'])) {
@@ -183,52 +147,6 @@ if (!empty($employee['orientation_date'])) {
 $avatarInitial = $fullname !== ''
     ? mb_strtoupper(mb_substr($fullname, 0, 1))
     : '—';
-
-
-/*
-|--------------------------------------------------------------------------
-| DOCUMENT COUNTS
-|--------------------------------------------------------------------------
-*/
-
-$totalDocuments =
-    (int) ($documentProgress['total'] ?? 0);
-
-$approvedDocuments =
-    (int) ($documentProgress['approved'] ?? 0);
-
-$awaitingReviewDocuments =
-    (int) ($documentProgress['submitted'] ?? 0);
-
-$rejectedDocuments =
-    (int) ($documentProgress['rejected'] ?? 0);
-
-$overdueRequests =
-    (int) ($documentProgress['overdue'] ?? 0);
-
-
-$documentPercent = 0;
-
-if ($totalDocuments > 0) {
-
-    $documentPercent = min(
-        100,
-        round(
-            ($approvedDocuments / $totalDocuments) * 100,
-            1
-        )
-    );
-}
-
-
-$completedStepCount = 0;
-
-foreach ($progressSteps as $step) {
-
-    if (($step['status'] ?? '') === 'completed') {
-        $completedStepCount++;
-    }
-}
 
 
 /*
@@ -458,520 +376,277 @@ $onboardingId =
         <?php endif; ?>
 
 
-        <section class="onboarding-summary-grid">
-
-            <div class="onboarding-stat-card">
-                <div class="stat-icon">
-                    <i class="fa-solid fa-clock-rotate-left"></i>
-                </div>
-                <div class="stat-content">
-                    <span>Overdue Requests</span>
-                    <strong><?= $overdueRequests ?></strong>
-                    <small>Past their due date</small>
-                </div>
-            </div>
-
-            <div class="onboarding-stat-card">
-                <div class="stat-icon">
-                    <i class="fa-solid fa-hourglass-half"></i>
-                </div>
-                <div class="stat-content">
-                    <span>Awaiting Review</span>
-                    <strong><?= $awaitingReviewDocuments ?></strong>
-                    <small>Submitted by the employee</small>
-                </div>
-            </div>
-
-            <div class="onboarding-stat-card">
-                <div class="stat-icon">
-                    <i class="fa-solid fa-circle-xmark"></i>
-                </div>
-                <div class="stat-content">
-                    <span>Rejected</span>
-                    <strong><?= $rejectedDocuments ?></strong>
-                    <small>Returned for revision</small>
-                </div>
-            </div>
-
-            <div class="onboarding-stat-card">
-                <div class="stat-icon">
-                    <i class="fa-solid fa-calendar-day"></i>
-                </div>
-                <div class="stat-content">
-                    <span>Days Until Start</span>
-                    <strong><?= $daysUntilStart === null ? '—' : $daysUntilStart ?></strong>
-                    <small><?= htmlspecialchars($daysUntilStartNote) ?></small>
-                </div>
-            </div>
-
-        </section>
-
-
         <div class="onboarding-detail-grid">
 
 
+            <?php
+            $tasksByPhase = [];
+            foreach ($onboardingTasks as $task) {
+                $tasksByPhase[(int) ($task['task_phase_id'] ?? 0)][] = $task;
+            }
+
+            $phaseProgressById = [];
+            $taskPhaseCount = count($onboardingTaskPhases);
+            $completedTaskPhaseCount = 0;
+            $lastActionablePhaseIndex = -1;
+
+            foreach ($onboardingTaskPhases as $phaseIndex => $phase) {
+                $phaseId = (int) ($phase['task_phase_id'] ?? 0);
+                $phaseTasks = $tasksByPhase[$phaseId] ?? [];
+                $requiredPhaseTasks = array_filter(
+                    $phaseTasks,
+                    static fn($task) => !empty($task['is_required'])
+                );
+                $completedRequiredPhaseTasks = count(array_filter(
+                    $requiredPhaseTasks,
+                    static fn($task) => in_array(
+                        $task['status'] ?? '',
+                        ['completed', 'waived'],
+                        true
+                    )
+                ));
+                $phaseIsComplete = $requiredPhaseTasks
+                    ? $completedRequiredPhaseTasks === count($requiredPhaseTasks)
+                    : ($phase['status'] ?? '') === 'completed';
+                $phaseHasActionableTasks = in_array(
+                    $phase['status'] ?? '',
+                    ['in-progress', 'completed'],
+                    true
+                ) && (bool) array_filter(
+                    $phaseTasks,
+                    static fn($task) => in_array(
+                        $task['status'] ?? '',
+                        ['not-started', 'in-progress', 'submitted', 'needs-revision'],
+                        true
+                    )
+                );
+
+                if ($phaseIsComplete) {
+                    $completedTaskPhaseCount++;
+                }
+
+                if ($phaseHasActionableTasks) {
+                    $lastActionablePhaseIndex = $phaseIndex;
+                }
+
+                $phaseProgressById[$phaseId] = [
+                    'required_tasks' => $requiredPhaseTasks,
+                    'completed_required_tasks' => $completedRequiredPhaseTasks,
+                    'is_complete' => $phaseIsComplete,
+                    'has_actionable_tasks' => $phaseHasActionableTasks,
+                ];
+            }
+
+            $taskPhasePercent = $taskPhaseCount > 0
+                ? (int) round($completedTaskPhaseCount * 100 / $taskPhaseCount)
+                : 0;
+
+            $upcomingTaskPhaseId = null;
+            foreach ($onboardingTaskPhases as $phaseIndex => $phase) {
+                $phaseId = (int) ($phase['task_phase_id'] ?? 0);
+                if (
+                    $phaseIndex > $lastActionablePhaseIndex
+                    && empty($phaseProgressById[$phaseId]['is_complete'])
+                ) {
+                    $upcomingTaskPhaseId = $phaseId;
+                    break;
+                }
+            }
+            ?>
+
             <section class="detail-card progress-card">
-
                 <div class="card-header">
-
                     <div>
                         <div>
                             <h2>Onboarding Progress</h2>
-                            <p>Track the employee's onboarding journey.</p>
+                            <p>Progress through the employee's onboarding task phases.</p>
                         </div>
-
                     </div>
-
                     <span class="progress-count">
-                        <?= $completedStepCount ?>
-                        of
-                        <?= count($progressSteps) ?>
+                        <?= $completedTaskPhaseCount ?> of <?= $taskPhaseCount ?>
                     </span>
-
                 </div>
 
                 <div class="overall-progress">
-
                     <div class="progress-label">
-                        <span>Overall Progress</span>
-                        <strong><?= $progress ?>%</strong>
+                        <span>Task phases completed</span>
+                        <strong><?= $taskPhasePercent ?>%</strong>
                     </div>
-
-                    <div class="progress-track">
-                        <div
-                            class="progress-fill"
-                            style="width: <?= $progress ?>%;">
-                        </div>
+                    <div
+                        class="progress-track"
+                        role="progressbar"
+                        aria-label="Onboarding task phase progress"
+                        aria-valuenow="<?= $taskPhasePercent ?>"
+                        aria-valuemin="0"
+                        aria-valuemax="100">
+                        <div class="progress-fill" style="width: <?= $taskPhasePercent ?>%;"></div>
                     </div>
-
                 </div>
 
                 <div class="progress-timeline">
-
-                    <?php if (!empty($progressSteps)): ?>
-
-                        <?php foreach ($progressSteps as $step): ?>
-
-                            <div
-                                class="progress-step <?= htmlspecialchars(
-                                    $step['status'] ?? 'pending'
-                                ) ?>">
-
+                    <?php if ($onboardingTaskPhases): ?>
+                        <?php foreach ($onboardingTaskPhases as $phase): ?>
+                            <?php
+                            $phaseId = (int) ($phase['task_phase_id'] ?? 0);
+                            $phaseProgress = $phaseProgressById[$phaseId];
+                            $phaseStatus = $phaseProgress['is_complete']
+                                ? 'completed'
+                                : ($phaseProgress['has_actionable_tasks']
+                                    ? 'in-progress'
+                                    : ($upcomingTaskPhaseId === $phaseId ? 'upcoming' : 'locked'));
+                            $phaseStatusLabels = [
+                                'completed' => 'Completed',
+                                'in-progress' => 'In Progress',
+                                'locked' => 'Locked',
+                                'upcoming' => 'Upcoming',
+                            ];
+                            $phaseDate = $phaseStatusLabels[$phaseStatus] ?? 'Upcoming';
+                            if ($phaseStatus === 'completed' && !empty($phase['completed_at'])) {
+                                $phaseTimestamp = strtotime((string) $phase['completed_at']);
+                                if ($phaseTimestamp !== false) {
+                                    $phaseDate = date('M d, Y', $phaseTimestamp);
+                                }
+                            }
+                            ?>
+                            <div class="progress-step <?= htmlspecialchars($phaseStatus) ?>">
                                 <div class="step-marker">
-
-                                    <?php if (($step['status'] ?? '') === 'completed'): ?>
+                                    <?php if ($phaseStatus === 'completed'): ?>
                                         <i class="fa-solid fa-check"></i>
-                                    <?php elseif (($step['status'] ?? '') === 'in-progress'): ?>
-                                        <i class="fa-solid fa-circle"></i>
-                                    <?php elseif (($step['status'] ?? '') === 'current'): ?>
+                                    <?php elseif ($phaseStatus === 'in-progress'): ?>
                                         <i class="fa-solid fa-circle"></i>
                                     <?php else: ?>
                                         <i class="fa-regular fa-circle"></i>
                                     <?php endif; ?>
-
                                 </div>
-
                                 <div class="step-content">
-
                                     <div class="step-top">
-
-                                        <h3>
-                                            <?= htmlspecialchars($step['title'] ?? '') ?>
-                                        </h3>
-
-                                        <?php if (!empty($step['date'])): ?>
-                                            <span><?= htmlspecialchars($step['date']) ?></span>
-                                        <?php else: ?>
-                                            <span>Pending</span>
-                                        <?php endif; ?>
-
+                                        <h3><?= htmlspecialchars($phase['phase_name'] ?? '') ?></h3>
+                                        <span><?= htmlspecialchars($phaseDate) ?></span>
                                     </div>
-
-                                    <p>
-                                        <?= htmlspecialchars($step['description'] ?? '') ?>
-                                    </p>
-
-                                </div>
-
-                            </div>
-
-                        <?php endforeach; ?>
-
-                    <?php else: ?>
-
-                        <div class="empty-state">
-                            <p>No onboarding progress available.</p>
-                        </div>
-
-                    <?php endif; ?>
-
-                </div>
-
-            </section>
-
-
-            <section class="detail-card documents-card">
-
-                <div class="card-header">
-
-                    <div>
-                        <div>
-                            <h2>Document Checklist</h2>
-                            <p>Documents requested from this employee.</p>
-                        </div>
-                    </div>
-
-                    <span class="document-count">
-                        <?= $approvedDocuments ?>
-                        /
-                        <?= $totalDocuments ?>
-                    </span>
-
-                </div>
-
-                <div class="overall-progress document-progress">
-
-                    <div class="progress-label">
-                        <span>Approved</span>
-                        <strong><?= $documentPercent ?>%</strong>
-                    </div>
-
-                    <div class="progress-track">
-                        <div
-                            class="progress-fill"
-                            style="width: <?= $documentPercent ?>%;">
-                        </div>
-                    </div>
-
-                </div>
-
-                <button
-                    type="button"
-                    class="request-document-btn"
-                    id="openDocumentModal">
-
-                    <i class="fa-solid fa-plus"></i>
-                    Request Document
-
-                </button>
-
-                <div class="document-list">
-
-                    <?php if (!empty($documents)): ?>
-
-                        <?php foreach ($documents as $document): ?>
-
-                            <?php
-
-                            $documentStatus =
-                                $document['status'] ?? 'Requested';
-
-                            switch ($documentStatus) {
-
-                                case 'Approved':
-                                    $statusClass = 'approved';
-                                    break;
-
-                                case 'Submitted':
-                                    $statusClass = 'submitted';
-                                    break;
-
-                                case 'Rejected':
-                                    $statusClass = 'rejected';
-                                    break;
-
-                                case 'Requested':
-                                default:
-                                    $statusClass = 'pending';
-                                    break;
-                            }
-
-                            $filePath = trim((string) ($document['file_path'] ?? ''));
-                            $fileHref = '';
-
-                            if ($filePath !== '') {
-
-                                if (
-                                    str_starts_with($filePath, 'http://')
-                                    || str_starts_with($filePath, 'https://')
-                                    || str_starts_with($filePath, '/')
-                                ) {
-                                    $fileHref = $filePath;
-                                } else {
-                                    $fileHref = url(ltrim($filePath, '/'));
-                                }
-                            }
-
-
-                            /*
-                            |------------------------------------------------------------
-                            | Payload for the "View Document" detail modal
-                            |------------------------------------------------------------
-                            */
-
-                            $docRequestType =
-                                $document['request_type'] ?? 'Submit Required Document';
-
-                            $docActionType =
-                                $document['action_type'] ?? 'document';
-
-                            $docPriority =
-                                $document['priority'] ?? 'Normal';
-
-                            $docDueDate = '';
-
-                            if (!empty($document['due_date'])) {
-                                $dueTimestamp = strtotime($document['due_date']);
-                                $docDueDate = $dueTimestamp !== false
-                                    ? date('F j, Y', $dueTimestamp)
-                                    : '';
-                            }
-
-                            $docReviewedAt = '';
-
-                            if (!empty($document['reviewed_at'])) {
-                                $reviewedTimestamp = strtotime($document['reviewed_at']);
-                                $docReviewedAt = $reviewedTimestamp !== false
-                                    ? date('F j, Y — g:i A', $reviewedTimestamp)
-                                    : '';
-                            }
-
-                            $actionTypeLabels = [
-                                'document' => 'Upload a document',
-                                'response' => 'Provide a written response',
-                                'confirmation' => 'Confirmation only',
-                            ];
-
-
-                            /*
-                            |------------------------------------------------------------
-                            | Activity timeline
-                            |------------------------------------------------------------
-                            | Sourced from onboarding_activity so the document
-                            | timeline and the page-level Activity Log agree.
-                            */
-
-                            $docActivities = [];
-
-                            foreach ($activities as $activity) {
-
-                                if (
-                                    (int) ($activity['document_id'] ?? 0)
-                                    !== (int) ($document['document_id'] ?? 0)
-                                ) {
-                                    continue;
-                                }
-
-                                $activityAction =
-                                    (string) ($activity['action'] ?? '');
-
-                                $docActivities[] = [
-                                    'icon' => match ($activityAction) {
-                                        'Requested' => 'fa-plus',
-                                        'Submitted' => 'fa-paper-plane',
-                                        'Approved' => 'fa-check',
-                                        'Rejected' => 'fa-xmark',
-                                        'Edited' => 'fa-pen',
-                                        'Deleted' => 'fa-trash',
-                                        default => 'fa-circle',
-                                    },
-                                    'text' => trim(
-                                        ($activity['actor'] ?? 'System') .
-                                        ' — ' .
-                                        $activityAction
-                                    ),
-                                    'date' => !empty($activity['created_at'])
-                                        ? date(
-                                            'F j, Y — g:i A',
-                                            strtotime($activity['created_at'])
-                                        )
-                                        : '',
-                                ];
-                            }
-
-                            $documentPayload = [
-                                'name' => $document['document_name'] ?? 'Unnamed Document',
-                                'requestType' => $docRequestType,
-                                'actionType' => $docActionType,
-                                'actionLabel' => $actionTypeLabels[$docActionType] ?? 'Upload a document',
-                                'priority' => $docPriority,
-                                'dueDate' => $docDueDate,
-                                'status' => $documentStatus,
-                                'instruction' => $document['instruction'] ?? '',
-                                'fileUrl' => $fileHref,
-                                'fileName' => $filePath !== '' ? ($document['document_name'] ?? 'Document') : '',
-                                'response' => trim((string) ($document['response_text'] ?? '')),
-                                'remarks' => $document['remarks'] ?? '',
-                                'reviewedAt' => $docReviewedAt,
-                                'activities' => $docActivities,
-                            ];
-
-                            ?>
-                            <div class="document-item">
-
-                                <div class="document-icon">
-                                    <i class="fa-regular fa-file-lines"></i>
-                                </div>
-
-                                <div class="document-info">
-
-                                    <h3>
-                                        <?= htmlspecialchars(
-                                            $document['document_name']
-                                                ?? 'Unnamed Document'
-                                        ) ?>
-                                    </h3>
-
-                                    <span>
-                                        <?php if ($filePath !== ''): ?>
-                                            Document uploaded
+                                    <p><?= htmlspecialchars($phase['phase_description'] ?? '') ?></p>
+                                    <span class="step-task-progress">
+                                        <?php if ($phaseProgress['required_tasks']): ?>
+                                            <?= $phaseProgress['completed_required_tasks'] ?> of <?= count($phaseProgress['required_tasks']) ?> required tasks complete
                                         <?php else: ?>
-                                            Not yet uploaded
+                                            No required tasks
                                         <?php endif; ?>
                                     </span>
-
                                 </div>
-
-                                <span class="document-status <?= htmlspecialchars($statusClass) ?>">
-                                    <?= htmlspecialchars($documentStatus) ?>
-                                </span>
-
-                                <div class="document-actions">
-
-                                    <button
-                                        type="button"
-                                        class="document-action view-document"
-                                        data-document="<?= htmlspecialchars(
-                                            json_encode($documentPayload),
-                                            ENT_QUOTES
-                                        ) ?>"
-                                        title="View document details">
-                                        <i class="fa-solid fa-eye"></i>
-                                    </button>
-
-                                    <?php if ($documentStatus === 'Requested'): ?>
-
-                                        <button
-                                            type="button"
-                                            class="document-action edit-document"
-                                            data-id="<?= (int) ($document['document_id'] ?? 0) ?>"
-                                            data-name="<?= htmlspecialchars(
-                                                $document['document_name'] ?? '',
-                                                ENT_QUOTES
-                                            ) ?>"
-                                            data-description="<?= htmlspecialchars(
-                                                $document['instruction'] ?? '',
-                                                ENT_QUOTES
-                                            ) ?>"
-                                            data-request-type="<?= htmlspecialchars(
-                                                $document['request_type'] ?? 'Submit Required Document',
-                                                ENT_QUOTES
-                                            ) ?>"
-                                            data-action-type="<?= htmlspecialchars(
-                                                $document['action_type'] ?? 'document',
-                                                ENT_QUOTES
-                                            ) ?>"
-                                            data-priority="<?= htmlspecialchars(
-                                                $document['priority'] ?? 'Normal',
-                                                ENT_QUOTES
-                                            ) ?>"
-                                            data-due-date="<?= htmlspecialchars(
-                                                $document['due_date'] ?? '',
-                                                ENT_QUOTES
-                                            ) ?>"
-                                            title="Edit pending document">
-
-                                            <i class="fa-solid fa-pen"></i>
-
-                                        </button>
-
-                                    <?php elseif ($documentStatus === 'Submitted'): ?>
-
-                                        <!-- Approve (confirm the submission) -->
-                                        <button
-                                            type="button"
-                                            class="document-action verify-document"
-                                            data-id="<?= (int) ($document['document_id'] ?? 0) ?>"
-                                            data-name="<?= htmlspecialchars(
-                                                $document['document_name'] ?? '',
-                                                ENT_QUOTES
-                                            ) ?>"
-                                            title="Approve document">
-
-                                            <i class="fa-solid fa-check"></i>
-
-                                        </button>
-
-                                        <!-- Reject -->
-                                        <button
-                                            type="button"
-                                            class="document-action reject-document"
-                                            data-id="<?= (int) ($document['document_id'] ?? 0) ?>"
-                                            data-name="<?= htmlspecialchars(
-                                                $document['document_name'] ?? '',
-                                                ENT_QUOTES
-                                            ) ?>"
-                                            title="Reject document">
-
-                                            <i class="fa-solid fa-xmark"></i>
-
-                                        </button>
-
-                                    <?php elseif ($documentStatus === 'Rejected'): ?>
-
-                                        <button
-                                            type="button"
-                                            class="document-action request-again-document"
-                                            data-name="<?= htmlspecialchars(
-                                                $document['document_name'] ?? '',
-                                                ENT_QUOTES
-                                            ) ?>"
-                                            data-description="<?= htmlspecialchars(
-                                                $document['instruction'] ?? '',
-                                                ENT_QUOTES
-                                            ) ?>"
-                                            data-request-type="<?= htmlspecialchars(
-                                                $document['request_type'] ?? 'Submit Required Document',
-                                                ENT_QUOTES
-                                            ) ?>"
-                                            data-action-type="<?= htmlspecialchars(
-                                                $document['action_type'] ?? 'document',
-                                                ENT_QUOTES
-                                            ) ?>"
-                                            data-priority="<?= htmlspecialchars(
-                                                $document['priority'] ?? 'Normal',
-                                                ENT_QUOTES
-                                            ) ?>"
-                                            data-due-date="<?= htmlspecialchars(
-                                                $document['due_date'] ?? '',
-                                                ENT_QUOTES
-                                            ) ?>"
-                                            title="Request again">
-
-                                            <i class="fa-solid fa-rotate-right"></i>
-
-                                        </button>
-
-                                    <?php endif; ?>
-                                </div>
-
                             </div>
-
                         <?php endforeach; ?>
-
                     <?php else: ?>
-
                         <div class="empty-state">
-                            <i class="fa-regular fa-folder-open"></i>
-                            <p>No documents have been requested yet.</p>
+                            <p>No onboarding task phases have been assigned yet.</p>
                         </div>
-
                     <?php endif; ?>
-
                 </div>
-
             </section>
 
+
+            <?php
+            $taskTotalCount = count($onboardingTasks);
+            $completedTaskCount = count(array_filter(
+                $onboardingTasks,
+                static fn($task) => in_array($task['status'] ?? '', ['completed', 'waived'], true)
+            ));
+            $taskPercent = $taskTotalCount > 0
+                ? (int) round($completedTaskCount * 100 / $taskTotalCount)
+                : 0;
+            $pendingTasks = array_values(array_filter(
+                $onboardingTasks,
+                static fn($task) => !in_array(
+                    $task['status'] ?? '',
+                    ['completed', 'waived', 'locked'],
+                    true
+                )
+            ));
+            $taskTypeIcons = [
+                'Document Upload' => 'fa-file-arrow-up',
+                'Form / Information' => 'fa-rectangle-list',
+                'Acknowledgment' => 'fa-file-signature',
+                'Orientation / Event' => 'fa-calendar-check',
+                'Training' => 'fa-graduation-cap',
+                'Quiz / Assessment' => 'fa-clipboard-question',
+                'Account Setup' => 'fa-user-gear',
+                'HR / Internal Action' => 'fa-user-shield',
+                'Evaluation' => 'fa-chart-line',
+            ];
+            ?>
+
+            <section class="detail-card tasks-card">
+                <div class="card-header">
+                    <div>
+                        <div>
+                            <h2>Onboarding Tasks</h2>
+                            <p>Progress across the employee's onboarding checklist.</p>
+                        </div>
+                    </div>
+                    <span class="progress-count">
+                        <?= count($pendingTasks) ?> pending
+                    </span>
+                </div>
+
+                <div class="overall-progress">
+                    <div class="progress-label">
+                        <span>Tasks completed</span>
+                        <strong><?= $taskPercent ?>%</strong>
+                    </div>
+                    <div
+                        class="progress-track"
+                        role="progressbar"
+                        aria-label="Onboarding task progress"
+                        aria-valuenow="<?= $taskPercent ?>"
+                        aria-valuemin="0"
+                        aria-valuemax="100">
+                        <div class="progress-fill" style="width: <?= $taskPercent ?>%;"></div>
+                    </div>
+                </div>
+
+                <div class="task-overview-list">
+                    <?php if ($pendingTasks): ?>
+                        <?php foreach (array_slice($pendingTasks, 0, 5) as $task): ?>
+                            <?php
+                            $taskStatus = (string) ($task['status'] ?? 'not-started');
+                            $taskStatusLabel = ucwords(str_replace('-', ' ', $taskStatus));
+                            $taskIcon = $taskTypeIcons[$task['task_type'] ?? ''] ?? 'fa-list-check';
+                            ?>
+                            <div class="task-overview-item">
+                                <span class="task-overview-icon" aria-hidden="true">
+                                    <i class="fa-solid <?= htmlspecialchars($taskIcon) ?>"></i>
+                                </span>
+                                <div class="task-overview-info">
+                                    <h3><?= htmlspecialchars($task['title'] ?? 'Untitled task') ?></h3>
+                                    <span>
+                                        <?= htmlspecialchars($task['phase_name'] ?? 'Onboarding') ?>
+                                        ·
+                                        <?= htmlspecialchars($task['task_type'] ?? 'Task') ?>
+                                    </span>
+                                </div>
+                                <span class="task-overview-status <?= htmlspecialchars($taskStatus) ?>">
+                                    <?= htmlspecialchars($taskStatusLabel) ?>
+                                </span>
+                            </div>
+                        <?php endforeach; ?>
+                        <?php if (count($pendingTasks) > 5): ?>
+                            <div class="task-overview-info">
+                                <span>
+                                    And <?= count($pendingTasks) - 5 ?> more pending task<?= count($pendingTasks) - 5 === 1 ? '' : 's' ?>.
+                                </span>
+                            </div>
+                        <?php endif; ?>
+                    <?php else: ?>
+                        <div class="empty-state">
+                            <i class="fa-solid fa-list-check" aria-hidden="true"></i>
+                            <p><?= $taskTotalCount > 0 ? 'No pending tasks.' : 'No onboarding tasks have been assigned yet.' ?></p>
+                        </div>
+                    <?php endif; ?>
+                </div>
+
+                <a class="task-overview-link" href="<?= url($taskChecklistUrl) ?>">
+                    View onboarding tasks
+                    <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                </a>
+            </section>
 
             <section class="detail-card activity-card">
 

@@ -524,106 +524,13 @@ class OnboardingController
             $onboardingId
         );
 
+        $taskModel = new OnboardingTasks();
+        $onboardingTasks = $taskModel->getOnboardingTasks($onboardingId);
+        $onboardingTaskPhases = $taskModel->getPhases($onboardingId);
 
-        /*
-         |--------------------------------------------------------------------------
-         | ONBOARDING PROGRESS (NEW 5-PHASE FLOW)
-         |--------------------------------------------------------------------------
-         |
-         | Phase 1: System & Access Setup
-         |    - System automatically checks that the employee account and access
-         |      are properly created
-         |
-         | Phase 2: Orientation & Setup
-         |    - System checks the employee's orientation/setup information
-         |
-         | Phase 3: Document Submission
-         |    - System automatically checks whether all required documents have
-         |      been submitted
-         |
-         | Phase 4: Document Verification
-         |    - HR/Admin verifies the submitted documents
-         |
-         | Phase 5: Final Onboarding Completion
-         |    - System automatically completes onboarding when everything
-         |      required is finished
-         |
-         */
-
-        // Initialize phases if they don't exist
-        $model->initializePhases($onboardingId);
-
-        // Get all phases for this onboarding
-        $phases = $model->getOnboardingPhases($onboardingId);
-
-        // Auto-update phase statuses based on onboarding data
-        // Phase 1: System & Access Setup - Mark as completed if employee record exists
-        if ($employee['employee_id']) {
-            $model->updatePhaseStatus($onboardingId, 1, 'completed');
-        }
-
-        // Phase 2: Orientation & Setup - Mark as in-progress if orientation date is set
-        if (!empty($employee['orientation_date'])) {
-            $model->updatePhaseStatus($onboardingId, 2, 'completed');
-        } elseif ($employee['employee_id']) {
-            $model->updatePhaseStatus($onboardingId, 2, 'in-progress');
-        }
-
-        // Phase 3: Document Submission - Check if documents are submitted
-        if ($documentProgress['total'] > 0 && $documentProgress['submitted'] > 0) {
-            $model->updatePhaseStatus($onboardingId, 3, 'in-progress');
-        }
-        if ($documentProgress['total'] > 0 && $documentProgress['submitted'] >= $documentProgress['total']) {
-            $model->updatePhaseStatus($onboardingId, 3, 'completed');
-        } elseif ($documentProgress['total'] > 0) {
-            // Documents are pending
-            $model->updatePhaseStatus($onboardingId, 3, 'in-progress');
-        }
-
-        // Phase 4: Document Verification - Check if all documents are approved
-        if ($documentProgress['total'] > 0 && $documentProgress['approved'] > 0) {
-            $model->updatePhaseStatus($onboardingId, 4, 'in-progress');
-        }
-        if ($documentProgress['total'] > 0 && $documentProgress['approved'] >= $documentProgress['total']) {
-            $model->updatePhaseStatus($onboardingId, 4, 'completed');
-        }
-
-        // Phase 5: Final Onboarding Completion - Only complete once all prior phases are done.
-        $phaseRows = $model->getOnboardingPhases($onboardingId);
-        $allPriorPhasesComplete = true;
-
-        foreach ($phaseRows as $phaseRow) {
-            if ((int) $phaseRow['phase_number'] < 5 && strtolower((string) $phaseRow['status']) !== 'completed') {
-                $allPriorPhasesComplete = false;
-                break;
-            }
-        }
-
-        if ($employee['onboarding_status'] === 'Completed' && $allPriorPhasesComplete) {
-            $model->updatePhaseStatus($onboardingId, 5, 'completed');
-        } elseif ($phaseRows) {
-            $model->updatePhaseStatus($onboardingId, 5, 'in-progress');
-        }
-
-        // Refresh phases after auto-updates
-        $phases = $model->getOnboardingPhases($onboardingId);
-        $progressSteps = [];
-        foreach ($phases as $phase) {
-            $phaseStatus = strtolower($phase['status']);
-            
-            $progressSteps[] = [
-                'title' => $phase['phase_name'],
-                'description' => $phase['phase_description'],
-                'date' => $phase['completed_at'] 
-                    ? date('M d, Y', strtotime($phase['completed_at']))
-                    : null,
-                'status' => $phaseStatus,
-                'phase_number' => $phase['phase_number']
-            ];
-        }
-
-        // Calculate overall progress from phases
-        $progress = $model->calculateProgressFromPhases($onboardingId);
+        $taskChecklistUrl = Auth::role() === 'EMP'
+            ? '?page=onboarding&section=tasks'
+            : '?page=onboarding&section=tasks&employee_id=' . (int) $employeeId;
 
 
         /*
@@ -637,7 +544,7 @@ class OnboardingController
         $canCompleteOnboarding =
             $documentProgress['total'] > 0
             && $documentProgress['approved'] === $documentProgress['total']
-            && (new OnboardingTasks())->areRequiredTasksComplete($onboardingId);
+            && $taskModel->areRequiredTasksComplete($onboardingId);
 
         $canManageOnboarding = Auth::hasAnyRole(['ADMIN', 'HR']);
         $showApplicationSummary = $canManageOnboarding;
