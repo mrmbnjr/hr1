@@ -2527,10 +2527,15 @@
 
 .applicant-table { min-width: 980px; }
 .applicant-table thead th { padding-top: 16px; padding-bottom: 16px; }
-.applicant-table tbody td { padding-top: 11px; padding-bottom: 11px; }
+.applicants-page .applicant-table tbody td {
+    padding-top: 11px;
+    padding-bottom: 11px;
+    font-size: 13px;
+}
 .applicant-cell { gap: 14px; }
-.applicant-cell strong, .position-title { font-size: 15px; }
-.applicant-cell .sub-text { font-size: 13px; }
+.applicants-page .applicant-cell strong,
+.applicants-page .position-title { font-size: 14px; }
+.applicants-page .applicant-cell .sub-text { font-size: 12px; }
 
 .application-time {
     gap: 8px;

@@ -885,10 +885,6 @@ CREATE TABLE academic_document_evaluations (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         ON UPDATE CURRENT_TIMESTAMP,
 
-    INDEX idx_academic_evaluations_application (
-        application_id
-    ),
-
     INDEX idx_academic_evaluations_primary (
         application_id,
         is_primary
