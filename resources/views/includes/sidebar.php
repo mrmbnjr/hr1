@@ -16,7 +16,7 @@ $activeClass = static fn(string $page): string => $currentPage === $page ? 'acti
 
 // Onboarding submenu state
 $isOnboardingPage  = in_array($currentPage, ['onboarding', 'onboarding-view'], true);
-$validSections     = ['new-hires', 'tasks', 'inbox'];
+$validSections     = ['new-hires', 'tasks', 'task-review'];
 $onboardingSection = in_array($_GET['section'] ?? '', $validSections, true)
     ? $_GET['section']
     : 'new-hires';
@@ -111,11 +111,11 @@ $onboardingSection = in_array($_GET['section'] ?? '', $validSections, true)
                     </a>
 
                     <a
-                        href="?page=onboarding&section=inbox"
-                        class="<?= $isOnboardingPage && $onboardingSection === 'inbox' ? 'active' : '' ?>"
+                        href="?page=onboarding&section=task-review"
+                        class="<?= $isOnboardingPage && $onboardingSection === 'task-review' ? 'active' : '' ?>"
                     >
-                        <i class="fa-solid fa-inbox" aria-hidden="true"></i>
-                        <span>Inbox</span>
+                        <i class="fa-solid fa-clipboard-check" aria-hidden="true"></i>
+                        <span>Task Review</span>
                     </a>
                 </div>
             </details>

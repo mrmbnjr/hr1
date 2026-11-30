@@ -1,8 +1,8 @@
 <?php
 
-$pageTitle       = "Onboarding Inbox";
+$pageTitle       = "Task Review";
 $pageCSS         = "onboarding.css";
-$pageDescription = "Manage onboarding inbox.";
+$pageDescription = "Review submitted onboarding tasks.";
 
 if (!isset($_SESSION['user_id'])) {
     header("Location: " . url("?page=login"));
@@ -18,7 +18,7 @@ if (!isset($_SESSION['user_id'])) {
 
     <?php require BASE_PATH . '/resources/views/includes/navbar.php'; ?>
 
-    <div class="onboarding-page" data-onboarding-section="inbox">
+    <div class="onboarding-page" data-onboarding-section="task-review">
     </div>
 
     <?php require BASE_PATH . '/resources/views/includes/footer.php'; ?>

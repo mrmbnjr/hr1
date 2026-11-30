@@ -294,7 +294,7 @@ require BASE_PATH . '/resources/views/includes/sidebar.php';
                 <div>
                     <p class="ot-eyebrow">NEW HIRE ONBOARDING</p>
                     <h1>Onboarding Tasks</h1>
-                    <p>Set up the tasks in each phase. Review submissions in your Inbox.</p>
+                    <p>Set up the tasks in each phase. Review submissions in Task Review.</p>
                 </div>
                 <button class="btn-outline btn-sm" type="button" data-open-task-dialog="ot-hire-picker">
                     <i class="fa-solid fa-user-check" aria-hidden="true"></i> New hire checklists

@@ -23,8 +23,12 @@ class OnboardingController
                 $this->tasks();
                 break;
 
+            case 'task-review':
+                $this->taskReview();
+                break;
+
             case 'inbox':
-                $this->inbox();
+                $this->taskReview();
                 break;
 
             case 'new-hires':
@@ -432,13 +436,13 @@ class OnboardingController
 
     /*
     |--------------------------------------------------------------------------
-    | INBOX
+    | TASK REVIEW
     |--------------------------------------------------------------------------
     */
 
-    public function inbox()
+    public function taskReview()
     {
-        require BASE_PATH . '/resources/views/onboarding/inbox.php';
+        require BASE_PATH . '/resources/views/onboarding/task-review.php';
     }
 
     /*
