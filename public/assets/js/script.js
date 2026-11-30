@@ -93,7 +93,7 @@ document.addEventListener("DOMContentLoaded", () => {
         profile: "Manage your personal and account details",
         recruitment: "Create and manage job postings",
         applicants: "Review and manage job applicants",
-        onboarding: "Track new hire onboarding progress",
+        onboarding: "Track candidate onboarding progress",
         "human-capital": "Manage departments and company positions",
         "employee-records": "View and manage employee information",
         "employee-requests": "Manage employee service requests",

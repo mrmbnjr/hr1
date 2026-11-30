@@ -292,25 +292,25 @@ require BASE_PATH . '/resources/views/includes/sidebar.php';
             ?>
             <header class="ot-hero">
                 <div>
-                    <p class="ot-eyebrow">NEW HIRE ONBOARDING</p>
+                    <p class="ot-eyebrow">CANDIDATE ONBOARDING</p>
                     <h1>Onboarding Tasks</h1>
                     <p>Set up the tasks in each phase. Review submissions in Task Review.</p>
                 </div>
                 <button class="btn-outline btn-sm" type="button" data-open-task-dialog="ot-hire-picker">
-                    <i class="fa-solid fa-user-check" aria-hidden="true"></i> New hire checklists
+                    <i class="fa-solid fa-user-check" aria-hidden="true"></i> Candidate checklists
                 </button>
             </header>
 
             <dialog class="task-dialog ot-small-dialog" id="ot-hire-picker" aria-labelledby="ot-hire-picker-title">
                 <header class="task-dialog-header">
-                    <div><h2 id="ot-hire-picker-title">New hire checklists</h2></div>
+                    <div><h2 id="ot-hire-picker-title">Candidate checklists</h2></div>
                     <button class="task-dialog-close" type="button" data-close-task-dialog aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
                 </header>
                 <div class="task-dialog-body">
                     <?php if (!$hireProgress): ?>
                         <p class="ot-muted">No onboarding records yet.</p>
                     <?php else: ?>
-                        <input class="ot-search" type="search" data-task-filter="hires" placeholder="Search name or position" aria-label="Search new hires">
+                        <input class="ot-search" type="search" data-task-filter="hires" placeholder="Search name or position" aria-label="Search candidates">
                         <ul class="ot-hire-list">
                             <?php foreach ($hireProgress as $hire): ?>
                                 <li data-hire-search="<?= $escape(mb_strtolower($hire['fullname'] . ' ' . $hire['position_name'])) ?>">
@@ -321,7 +321,7 @@ require BASE_PATH . '/resources/views/includes/sidebar.php';
                                 </li>
                             <?php endforeach; ?>
                         </ul>
-                        <p class="ot-muted task-hire-no-match" hidden>No new hires match your search.</p>
+                        <p class="ot-muted task-hire-no-match" hidden>No candidates match your search.</p>
                     <?php endif; ?>
                 </div>
             </dialog>
@@ -339,7 +339,7 @@ require BASE_PATH . '/resources/views/includes/sidebar.php';
                             <span><?= (int) $template['task_count'] ?></span>
                         </a>
                         <?php if ($canManage && empty($template['is_default'])): ?>
-                            <form method="post" class="ot-chip-remove-form" data-confirm="Remove this task list? Tasks already assigned to new hires will stay unchanged.">
+                            <form method="post" class="ot-chip-remove-form" data-confirm="Remove this task list? Tasks already assigned to candidates will stay unchanged.">
                                 <input type="hidden" name="_token" value="<?= $escape($csrfToken) ?>">
                                 <input type="hidden" name="action" value="deactivate-template">
                                 <input type="hidden" name="tab" value="templates">
@@ -501,7 +501,7 @@ require BASE_PATH . '/resources/views/includes/sidebar.php';
                                                 <button class="ot-icon-btn" name="direction" value="down" type="submit" aria-label="Move task down" title="Move down" <?= $taskIndex === count($phaseTasks) - 1 ? 'disabled' : '' ?>><i class="fa-solid fa-arrow-down" aria-hidden="true"></i></button>
                                             </form>
                                             <button class="ot-icon-btn" type="button" data-open-task-dialog="template-task-<?= (int) $templateTask['template_task_id'] ?>" aria-label="Edit task" title="Edit"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
-                                            <form method="post" data-confirm="Delete this task? Tasks already assigned to new hires will stay unchanged.">
+                                            <form method="post" data-confirm="Delete this task? Tasks already assigned to candidates will stay unchanged.">
                                                 <input type="hidden" name="_token" value="<?= $escape($csrfToken) ?>">
                                                 <input type="hidden" name="action" value="delete-template-task">
                                                 <input type="hidden" name="tab" value="templates">
@@ -530,7 +530,7 @@ require BASE_PATH . '/resources/views/includes/sidebar.php';
                                         </fieldset>
                                         <fieldset class="task-form-group">
                                             <legend>Assignment</legend>
-                                        <label>Assigned to<select name="assigned_to"><?php foreach (['New Hire', 'HR Staff', 'Manager'] as $value): ?><option <?= $value === $templateTask['assigned_to'] ? 'selected' : '' ?>><?= $escape($value) ?></option><?php endforeach; ?></select></label>
+                                        <label>Assigned to<select name="assigned_to"><?php foreach (['New Hire', 'HR Staff', 'Manager'] as $value): ?><option value="<?= $escape($value) ?>" <?= $value === $templateTask['assigned_to'] ? 'selected' : '' ?>><?= $escape($value === 'New Hire' ? 'Candidate' : $value) ?></option><?php endforeach; ?></select></label>
                                         <label>Assigned staff member<select name="assigned_user_id" class="task-assignee-select">
                                             <option value="">Role queue</option>
                                             <?php foreach ($staffUsers as $staffUser): ?>
@@ -593,7 +593,7 @@ require BASE_PATH . '/resources/views/includes/sidebar.php';
                                     </fieldset>
                                     <fieldset class="task-form-group">
                                         <legend>Assignment</legend>
-                                    <label>Assigned to<select name="assigned_to"><option>New Hire</option><option>HR Staff</option><option>Manager</option></select></label>
+                                    <label>Assigned to<select name="assigned_to"><option value="New Hire">Candidate</option><option>HR Staff</option><option>Manager</option></select></label>
                                     <label>Assigned staff member<select name="assigned_user_id" class="task-assignee-select">
                                         <option value="">Role queue</option>
                                         <?php foreach ($staffUsers as $staffUser): ?><option value="<?= (int) $staffUser['user_id'] ?>" data-role="<?= $escape($staffUser['role_code']) ?>"><?= $escape($staffUser['username']) ?> (<?= $escape($staffUser['role_code']) ?>)</option><?php endforeach; ?>

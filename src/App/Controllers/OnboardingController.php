@@ -16,7 +16,7 @@ class OnboardingController
 
     public function onboarding()
     {
-        $section = $_GET['section'] ?? 'new-hires';
+        $section = $_GET['section'] ?? 'candidates';
 
         switch ($section) {
             case 'tasks':
@@ -32,19 +32,26 @@ class OnboardingController
                 break;
 
             case 'new-hires':
+                $this->candidates();
+                break;
+
+            case 'candidates':
+                $this->candidates();
+                break;
+
             default:
-                $this->newHires();
+                $this->candidates();
                 break;
         }
     }
 
     /*
     |--------------------------------------------------------------------------
-    | NEW HIRES
+    | CANDIDATES
     |--------------------------------------------------------------------------
     */
 
-    public function newHires()
+    public function candidates()
     {
         $model = new Onboarding();
 
@@ -61,7 +68,7 @@ class OnboardingController
         $overdue = $model->countStatus("Overdue");
 
 
-        require BASE_PATH . '/resources/views/onboarding/new-hires.php';
+        require BASE_PATH . '/resources/views/onboarding/candidates.php';
     }
 
     /*
@@ -359,7 +366,7 @@ class OnboardingController
 
                 case 'submit-task':
                     if ($role !== 'EMP') {
-                        throw new \RuntimeException('Only the assigned new hire can submit this task.');
+                        throw new \RuntimeException('Only the assigned candidate can submit this task.');
                     }
                     $employeeId = Auth::employeeId();
                     if (!$employeeId) {
@@ -377,7 +384,7 @@ class OnboardingController
 
                 case 'start-task':
                     if ($role !== 'EMP' || !Auth::employeeId()) {
-                        throw new \RuntimeException('Only the assigned new hire can start this task.');
+                        throw new \RuntimeException('Only the assigned candidate can start this task.');
                     }
                     $model->startTask(
                         (int) ($_POST['task_id'] ?? 0),

@@ -54,7 +54,7 @@ require BASE_PATH . '/resources/views/includes/sidebar.php';
         <a class="ot-back" href="?page=onboarding&section=tasks"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to tasks</a>
         <header class="ot-hero">
             <div>
-                <p class="ot-eyebrow">NEW HIRE CHECKLIST</p>
+                <p class="ot-eyebrow">CANDIDATE CHECKLIST</p>
                 <h1><?= $escape($selectedHire['fullname']) ?></h1>
                 <p><?= $escape($selectedHire['position_name']) ?> · <?= $escape($selectedHire['current_phase']) ?></p>
             </div>
@@ -71,7 +71,7 @@ require BASE_PATH . '/resources/views/includes/sidebar.php';
             <section class="ot-empty">
                 <i class="fa-solid fa-list-check" aria-hidden="true"></i>
                 <h2>No checklist yet</h2>
-                <p>Assign a task list to this new hire.</p>
+                <p>Assign a task list to this candidate.</p>
                 <form method="post" class="task-assign-template">
                     <input type="hidden" name="_token" value="<?= $escape($csrfToken) ?>">
                     <input type="hidden" name="action" value="assign-template">
@@ -102,7 +102,7 @@ require BASE_PATH . '/resources/views/includes/sidebar.php';
             <?php if ($canManage): ?>
                 <dialog class="task-dialog task-editor-dialog" id="custom-task-<?= (int) $selectedHire['employee_id'] ?>" aria-labelledby="custom-task-title-<?= (int) $selectedHire['employee_id'] ?>">
                     <header class="task-dialog-header">
-                        <div><p class="tasks-eyebrow">NEW HIRE CHECKLIST</p><h2 id="custom-task-title-<?= (int) $selectedHire['employee_id'] ?>">Add a task</h2></div>
+                        <div><p class="tasks-eyebrow">CANDIDATE CHECKLIST</p><h2 id="custom-task-title-<?= (int) $selectedHire['employee_id'] ?>">Add a task</h2></div>
                         <button class="task-dialog-close" type="button" data-close-task-dialog aria-label="Close task form"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
                     </header>
                     <form method="post" class="task-form-grid task-dialog-body">
@@ -124,7 +124,7 @@ require BASE_PATH . '/resources/views/includes/sidebar.php';
                         </fieldset>
                         <fieldset class="task-form-group">
                             <legend>Assignment</legend>
-                            <label>Assigned to<select name="assigned_to"><option>New Hire</option><option>HR Staff</option><option>Manager</option></select></label>
+                            <label>Assigned to<select name="assigned_to"><option value="New Hire">Candidate</option><option>HR Staff</option><option>Manager</option></select></label>
                             <label>Assigned staff member<select name="assigned_user_id" class="task-assignee-select">
                                 <option value="">Role queue</option>
                                 <?php foreach ($staffUsers as $staffUser): ?><option value="<?= (int) $staffUser['user_id'] ?>" data-role="<?= $escape($staffUser['role_code']) ?>"><?= $escape($staffUser['username']) ?> (<?= $escape($staffUser['role_code']) ?>)</option><?php endforeach; ?>
@@ -206,7 +206,7 @@ require BASE_PATH . '/resources/views/includes/sidebar.php';
                                     <?php if ($canEdit): ?>
                                         <dialog class="task-dialog task-editor-dialog" id="edit-task-<?= (int) $task['task_id'] ?>" aria-labelledby="edit-task-title-<?= (int) $task['task_id'] ?>">
                                             <header class="task-dialog-header">
-                                                <div><p class="tasks-eyebrow">NEW HIRE CHECKLIST</p><h2 id="edit-task-title-<?= (int) $task['task_id'] ?>">Edit task</h2></div>
+                                                <div><p class="tasks-eyebrow">CANDIDATE CHECKLIST</p><h2 id="edit-task-title-<?= (int) $task['task_id'] ?>">Edit task</h2></div>
                                                 <button class="task-dialog-close" type="button" data-close-task-dialog aria-label="Close task form"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
                                             </header>
                                             <form method="post" class="task-form-grid task-dialog-body">

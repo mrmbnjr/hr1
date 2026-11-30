@@ -1,6 +1,6 @@
 <?php
 
-$pageTitle       = "New Hires";
+$pageTitle       = "Candidates";
 $pageCSS         = "onboarding.css";
 $pageJS          = "onboarding.js";
 $pageDescription = "Manage newly hired employees and monitor their onboarding progress.";
@@ -217,9 +217,7 @@ $statTiles = [
 
                 <option value="oldest">Oldest</option>
 
-                <option value="progress-high">Highest Progress</option>
-
-                <option value="progress-low">Lowest Progress</option>
+                <option value="due-soon">Due Soon</option>
 
                 <option value="name-az">Employee Name (A-Z)</option>
 
@@ -241,15 +239,11 @@ $statTiles = [
 
                     <th>Employee</th>
 
-                    <th>Position</th>
-
-                    <th>Department</th>
-
                     <th>Onboarding Phase</th>
 
-                    <th>Documents</th>
+                    <th>Tasks</th>
 
-                    <th>Progress</th>
+                    <th>Next Due</th>
 
                     <th>Status</th>
 
@@ -265,7 +259,7 @@ $statTiles = [
 
                     <tr class="empty-row">
 
-                        <td colspan="8">
+                        <td colspan="6">
 
                             <div class="empty-state">
 
@@ -291,40 +285,34 @@ $statTiles = [
                             ? mb_strtoupper(mb_substr($fullname, 0, 1))
                             : '—';
 
-                        $positionName = (string) ($employee['job_title'] ?? '');
-                        $departmentName = (string) ($employee['department_name'] ?? '');
                         $startDate = (string) ($employee['start_date'] ?? '');
 
-                        $progress = (int)($employee['progress'] ?? 0);
+                        $totalTasks = (int)($employee['phase_tasks_total'] ?? 0);
+                        $doneTasks = (int)($employee['phase_tasks_done'] ?? 0);
+                        $submittedTasks = (int)($employee['phase_tasks_submitted'] ?? 0);
+                        $pendingTasks = (int)($employee['phase_tasks_pending'] ?? 0);
+                        $nextDue = (string) ($employee['phase_tasks_next_due'] ?? '');
 
-                        $totalDocs = (int)($employee['documents_total'] ?? 0);
-                        $approvedDocs = (int)($employee['documents_approved'] ?? 0);
-                        $toReviewDocs = (int)($employee['documents_to_review'] ?? 0);
-                        $otherPendingDocs = max(
-                            0,
-                            $totalDocs - $approvedDocs - $toReviewDocs
-                        );
-
-                        $documentsClass = 'document-neutral';
-                        if ($totalDocs > 0 && $approvedDocs === $totalDocs) {
-                            $documentsClass = 'document-success';
-                        } elseif ($approvedDocs > 0 || $toReviewDocs > 0) {
-                            $documentsClass = 'document-progress';
+                        $tasksClass = 'document-neutral';
+                        if ($totalTasks > 0 && $doneTasks === $totalTasks) {
+                            $tasksClass = 'document-success';
+                        } elseif ($doneTasks > 0 || $submittedTasks > 0) {
+                            $tasksClass = 'document-progress';
                         }
 
-                        if ($totalDocs === 0) {
-                            $documentsHint = 'No documents requested';
-                        } elseif ($approvedDocs === $totalDocs) {
-                            $documentsHint = 'All approved';
+                        if ($totalTasks === 0) {
+                            $tasksHint = 'No tasks in this phase';
+                        } elseif ($doneTasks === $totalTasks) {
+                            $tasksHint = 'All completed';
                         } else {
-                            $documentsHint = 'approved';
+                            $tasksHint = $doneTasks . ' completed';
 
-                            if ($toReviewDocs > 0) {
-                                $documentsHint .= ' · ' . $toReviewDocs . ' to review';
+                            if ($submittedTasks > 0) {
+                                $tasksHint .= ' · ' . $submittedTasks . ' to review';
                             }
 
-                            if ($otherPendingDocs > 0) {
-                                $documentsHint .= ' · ' . $otherPendingDocs . ' pending';
+                            if ($pendingTasks > 0) {
+                                $tasksHint .= ' · ' . $pendingTasks . ' pending';
                             }
                         }
 
@@ -337,7 +325,7 @@ $statTiles = [
 
                         data-status="<?= htmlspecialchars($status) ?>"
                         data-department="<?= htmlspecialchars($employee['department_name'] ?? '') ?>"
-                        data-progress="<?= $progress ?>"
+                        data-next-due="<?= htmlspecialchars($nextDue) ?>"
                         data-start-date="<?= htmlspecialchars($startDate) ?>"
                         data-fullname="<?= htmlspecialchars($fullname) ?>"
                         data-id="<?= (int) ($employee['employee_id'] ?? 0) ?>">
@@ -366,18 +354,6 @@ $statTiles = [
                             </a>
                         </td>
 
-                        <!-- Position -->
-
-                        <td>
-                            <?= htmlspecialchars($positionName !== '' ? $positionName : '—') ?>
-                        </td>
-
-                        <!-- Department -->
-
-                        <td>
-                            <?= htmlspecialchars($departmentName !== '' ? $departmentName : '—') ?>
-                        </td>
-
                         <!-- Onboarding Phase -->
 
                         <td>
@@ -386,22 +362,22 @@ $statTiles = [
 
                         </td>
 
-                        <!-- Documents -->
+                        <!-- Tasks -->
 
                         <td>
                             <a
-                                href="?page=onboarding-requests&employee_id=<?= (int) ($employee['employee_id'] ?? 0) ?>"
+                                href="?page=onboarding-view&employee_id=<?= (int) ($employee['employee_id'] ?? 0) ?>"
                                 class="cell-link"
-                                aria-label="View document requests for <?= htmlspecialchars($fullname) ?>"
+                                aria-label="View tasks for <?= htmlspecialchars($fullname) ?>"
                             >
-                                <div class="cell-stack document-summary <?= htmlspecialchars($documentsClass) ?>">
-                                    <strong><?= $approvedDocs ?> / <?= $totalDocs ?></strong>
-                                    <span class="cell-hint"><?= htmlspecialchars($documentsHint) ?></span>
+                                <div class="cell-stack document-summary <?= htmlspecialchars($tasksClass) ?>">
+                                    <strong><?= $doneTasks ?> / <?= $totalTasks ?></strong>
+                                    <span class="cell-hint"><?= htmlspecialchars($tasksHint) ?></span>
                                 </div>
                             </a>
                         </td>
 
-                        <!-- Progress -->
+                        <!-- Next Due -->
 
                         <td>
                             <a
@@ -409,15 +385,24 @@ $statTiles = [
                                 class="cell-link"
                                 aria-label="View onboarding details for <?= htmlspecialchars($fullname) ?>"
                             >
-                                <div class="score-pill">
-
-                                    <span
-                                        class="score-dot"
-                                        style="--score:<?= $progress ?>">
-                                    </span>
-
-                                    <?= $progress ?>%
-
+                                <div class="cell-stack">
+                                    <?php if ($nextDue !== ''): ?>
+                                        <?php
+                                            $dueTimestamp = strtotime($nextDue);
+                                            $today = strtotime(date('Y-m-d'));
+                                            $dueDiff = $dueTimestamp !== false
+                                                ? (int) round(($dueTimestamp - $today) / 86400)
+                                                : 0;
+                                            $dueHint = $dueDiff < 0
+                                                ? abs($dueDiff) . ' day' . (abs($dueDiff) === 1 ? '' : 's') . ' overdue'
+                                                : ($dueDiff === 0 ? 'Due today' : 'Due in ' . $dueDiff . ' day' . ($dueDiff === 1 ? '' : 's'));
+                                        ?>
+                                        <strong><?= htmlspecialchars(date('M j, Y', $dueTimestamp)) ?></strong>
+                                        <span class="cell-hint"><?= htmlspecialchars($dueHint) ?></span>
+                                    <?php else: ?>
+                                        <strong>—</strong>
+                                        <span class="cell-hint">No due date</span>
+                                    <?php endif; ?>
                                 </div>
                             </a>
                         </td>

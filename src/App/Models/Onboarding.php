@@ -149,6 +149,25 @@ class Onboarding
                 ];
 
             $employee['current_phase'] = $this->resolveCurrentPhase($phases);
+            $employee['phase_tasks_total'] = 0;
+            $employee['phase_tasks_done'] = 0;
+            $employee['phase_tasks_submitted'] = 0;
+            $employee['phase_tasks_pending'] = 0;
+            $employee['phase_tasks_next_due'] = null;
+
+            if ($onboardingId > 0) {
+                $phaseTaskProgress = $this->getCurrentPhaseTaskProgress(
+                    $onboardingId,
+                    $phases,
+                    (string) $employee['current_phase']
+                );
+                $employee['phase_tasks_total'] = (int) ($phaseTaskProgress['total'] ?? 0);
+                $employee['phase_tasks_done'] = (int) ($phaseTaskProgress['done'] ?? 0);
+                $employee['phase_tasks_submitted'] = (int) ($phaseTaskProgress['submitted'] ?? 0);
+                $employee['phase_tasks_pending'] = (int) ($phaseTaskProgress['pending'] ?? 0);
+                $employee['phase_tasks_next_due'] = $phaseTaskProgress['next_due'] ?? null;
+            }
+
             $employee['documents_total'] = (int) ($documentProgress['total'] ?? 0);
             $employee['documents_approved'] = (int) ($documentProgress['approved'] ?? 0);
             $employee['documents_to_review'] = (int) ($documentProgress['to_review'] ?? 0);
@@ -1467,7 +1486,7 @@ class Onboarding
             $status = strtolower((string) ($phase['status'] ?? 'pending'));
 
             if ($status === 'in-progress') {
-                return (string) ($phase['phase_name'] ?? 'In Progress');
+                return $this->normalizePhaseName((string) ($phase['phase_name'] ?? 'In Progress'));
             }
         }
 
@@ -1475,19 +1494,98 @@ class Onboarding
             $status = strtolower((string) ($phase['status'] ?? 'pending'));
 
             if ($status !== 'completed') {
-                return (string) ($phase['phase_name'] ?? 'Pending');
+                return $this->normalizePhaseName((string) ($phase['phase_name'] ?? 'Pending'));
             }
         }
 
         $lastPhase = end($phases);
 
         if ($lastPhase !== false) {
-            return (string) ($lastPhase['phase_name'] ?? 'Completed');
+            return $this->normalizePhaseName((string) ($lastPhase['phase_name'] ?? 'Completed'));
         }
 
         return 'Completed';
     }
 
+    private function normalizePhaseName(string $phaseName): string
+    {
+        $normalizedNames = [
+            'System & Access Setup' => 'Pre-boarding',
+            'Orientation & Setup' => 'Orientation',
+            'Document Submission' => 'Account and Work Setup',
+            'Document Verification' => 'Role-based Training',
+            'Final Onboarding Completion' => 'Evaluation and Completion',
+        ];
+
+        return $normalizedNames[$phaseName] ?? $phaseName;
+    }
+
+    private function getCurrentPhaseTaskProgress(
+        int $onboardingId,
+        array $phases,
+        string $currentPhaseName
+    ): array {
+        $phaseId = 0;
+
+        foreach ($phases as $phase) {
+            $status = strtolower((string) ($phase['status'] ?? 'pending'));
+            $phaseName = $this->normalizePhaseName((string) ($phase['phase_name'] ?? ''));
+
+            if (
+                $status === 'in-progress'
+                || ($status !== 'completed' && $phaseName === $currentPhaseName)
+            ) {
+                $phaseId = (int) ($phase['phase_id'] ?? 0);
+                break;
+            }
+        }
+
+        if ($phaseId < 1) {
+            return [
+                'total' => 0,
+                'done' => 0,
+                'submitted' => 0,
+                'pending' => 0,
+                'next_due' => null,
+            ];
+        }
+
+        $stmt = $this->db->prepare("
+            SELECT
+                COUNT(*) AS total,
+                SUM(status IN ('completed', 'waived')) AS done,
+                SUM(status = 'submitted') AS submitted,
+                SUM(status NOT IN ('completed', 'waived', 'submitted', 'locked')) AS pending,
+                (
+                    SELECT MIN(due_date)
+                    FROM onboarding_tasks due_task
+                    WHERE due_task.onboarding_id = ?
+                        AND due_task.task_phase_id = ?
+                        AND due_task.is_removed = FALSE
+                        AND due_task.status NOT IN ('completed', 'waived', 'locked')
+                        AND due_task.due_date IS NOT NULL
+                ) AS next_due
+            FROM onboarding_tasks
+            WHERE onboarding_id = ?
+                AND task_phase_id = ?
+                AND is_removed = FALSE
+        ");
+        $stmt->execute([$onboardingId, $phaseId, $onboardingId, $phaseId]);
+        $progress = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+
+        $total = (int) ($progress['total'] ?? 0);
+        $done = (int) ($progress['done'] ?? 0);
+        $submitted = (int) ($progress['submitted'] ?? 0);
+        $pending = (int) ($progress['pending'] ?? 0);
+
+        return [
+            'total' => $total,
+            'done' => $done,
+            'submitted' => $submitted,
+            'pending' => max(0, $total - $done - $submitted),
+            'next_due' => $progress['next_due'] ?? null,
+        ];
+    }
 
     /*
     |--------------------------------------------------------------------------
@@ -1512,28 +1610,28 @@ class Onboarding
         $phases = [
             [
                 'number' => 1,
-                'name' => 'System & Access Setup',
-                'description' => 'System automatically checks that the employee account and access are properly created'
+                'name' => 'Pre-boarding',
+                'description' => 'Complete the essential steps before your first day.'
             ],
             [
                 'number' => 2,
-                'name' => 'Orientation & Setup',
-                'description' => "System checks the employee's orientation/setup information"
+                'name' => 'Orientation',
+                'description' => 'Get familiar with the team, workplace, and policies.'
             ],
             [
                 'number' => 3,
-                'name' => 'Document Submission',
-                'description' => 'System automatically checks whether all required documents have been submitted'
+                'name' => 'Account and Work Setup',
+                'description' => 'Set up the accounts and tools needed for your role.'
             ],
             [
                 'number' => 4,
-                'name' => 'Document Verification',
-                'description' => 'HR/Admin verifies the submitted documents'
+                'name' => 'Role-based Training',
+                'description' => 'Complete required safety and position-specific training.'
             ],
             [
                 'number' => 5,
-                'name' => 'Final Onboarding Completion',
-                'description' => 'System automatically completes onboarding when everything required is finished'
+                'name' => 'Evaluation and Completion',
+                'description' => 'Complete the final review and onboarding feedback.'
             ]
         ];
 

@@ -16,10 +16,10 @@ $activeClass = static fn(string $page): string => $currentPage === $page ? 'acti
 
 // Onboarding submenu state
 $isOnboardingPage  = in_array($currentPage, ['onboarding', 'onboarding-view'], true);
-$validSections     = ['new-hires', 'tasks', 'task-review'];
+$validSections     = ['candidates', 'tasks', 'task-review'];
 $onboardingSection = in_array($_GET['section'] ?? '', $validSections, true)
     ? $_GET['section']
-    : 'new-hires';
+    : 'candidates';
 ?>
 
 <div class="sidebar-overlay" id="sidebarOverlay"></div>
@@ -95,11 +95,11 @@ $onboardingSection = in_array($_GET['section'] ?? '', $validSections, true)
 
                 <div class="sidebar-submenu-items">
                     <a
-                        href="?page=onboarding&section=new-hires"
-                        class="<?= $currentPage === 'onboarding' && $onboardingSection === 'new-hires' ? 'active' : '' ?>"
+                        href="?page=onboarding&section=candidates"
+                        class="<?= $currentPage === 'onboarding' && $onboardingSection === 'candidates' ? 'active' : '' ?>"
                     >
                         <i class="fa-solid fa-user-plus" aria-hidden="true"></i>
-                        <span>New Hires</span>
+                        <span>Candidates</span>
                     </a>
 
                     <a

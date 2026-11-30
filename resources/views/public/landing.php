@@ -203,7 +203,7 @@ $portalServices = [
             <ul class="lp-features">
                 <li><span class="lp-ico"><i class="fa-solid fa-file-arrow-up" aria-hidden="true"></i></span><div><strong>Apply online</strong><span>Choose an open role and submit your application and documents.</span></div></li>
                 <li><span class="lp-ico"><i class="fa-solid fa-user-check" aria-hidden="true"></i></span><div><strong>Human-led decisions</strong><span>AI tools can support screening; HR reviews candidates and makes hiring decisions.</span></div></li>
-                <li><span class="lp-ico"><i class="fa-solid fa-folder-open" aria-hidden="true"></i></span><div><strong>Organized onboarding</strong><span>New hires can complete requested documents through the employee portal.</span></div></li>
+                <li><span class="lp-ico"><i class="fa-solid fa-folder-open" aria-hidden="true"></i></span><div><strong>Organized onboarding</strong><span>Candidates can complete requested documents through the employee portal.</span></div></li>
             </ul>
         </div>
       </div>

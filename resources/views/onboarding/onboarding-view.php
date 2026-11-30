@@ -254,9 +254,9 @@ $onboardingId =
 
     <div class="onboarding-view-page">
 
-        <a class="onboarding-back-link" href="<?= url('?page=onboarding&section=new-hires') ?>">
+        <a class="onboarding-back-link" href="<?= url('?page=onboarding&section=candidates') ?>">
             <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
-            Back to New Hires
+            Back to Candidates
         </a>
 
 

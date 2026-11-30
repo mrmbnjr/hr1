@@ -143,20 +143,11 @@
 
                 switch (sort) {
 
-                    case 'progress-high':
+                    case 'due-soon':
+                        const aDue = a.dataset.nextDue ? parseDate(a.dataset.nextDue) : Number.MAX_SAFE_INTEGER;
+                        const bDue = b.dataset.nextDue ? parseDate(b.dataset.nextDue) : Number.MAX_SAFE_INTEGER;
 
-                        return (
-                            Number(b.dataset.progress || 0) -
-                            Number(a.dataset.progress || 0)
-                        );
-
-
-                    case 'progress-low':
-
-                        return (
-                            Number(a.dataset.progress || 0) -
-                            Number(b.dataset.progress || 0)
-                        );
+                        return aDue - bDue;
 
 
                     case 'oldest':

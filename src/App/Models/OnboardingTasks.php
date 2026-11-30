@@ -456,7 +456,7 @@ class OnboardingTasks
             throw new RuntimeException('Only acknowledgments can be completed automatically without review.');
         }
         if ($taskType === 'Acknowledgment' && $verifiedBy !== 'Automatic') {
-            throw new RuntimeException('Acknowledgment tasks are completed when the new hire submits agreement.');
+            throw new RuntimeException('Acknowledgment tasks are completed when the candidate submits agreement.');
         }
         $this->validateAssignedUser($assignedTo, $assignedUserId);
         $resourceUrl = $this->resourceUrlOrNull((string) ($data['resource_url'] ?? ''));
@@ -778,7 +778,7 @@ class OnboardingTasks
             throw new RuntimeException('Only acknowledgments can be completed automatically without review.');
         }
         if ($taskType === 'Acknowledgment' && $verifiedBy !== 'Automatic') {
-            throw new RuntimeException('Acknowledgment tasks are completed when the new hire submits agreement.');
+            throw new RuntimeException('Acknowledgment tasks are completed when the candidate submits agreement.');
         }
 
         $phase = $this->db->prepare("SELECT status FROM onboarding_task_phases WHERE task_phase_id = ? AND onboarding_id = ?");
