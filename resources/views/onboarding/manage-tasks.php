@@ -1,5 +1,13 @@
 <?php
 
+/** @var string $role */
+/** @var array<string, mixed> $selectedHire */
+/** @var array<int, array<string, mixed>> $selectedHirePhases */
+/** @var string $csrfToken */
+/** @var array<int, array<string, mixed>> $templates */
+/** @var array<int, string> $taskTypes */
+/** @var array<int, array<string, mixed>> $staffUsers */
+
 $pageTitle = 'Manage Onboarding';
 $pageCSS = 'onboarding.css';
 $pageJS = 'onboarding-tasks.js';

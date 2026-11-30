@@ -1,5 +1,10 @@
 <?php
 
+/** @var array<int, array<string, mixed>> $employeeTasks */
+/** @var array<int, array<string, mixed>> $employeeTaskPhases */
+/** @var string $csrfToken */
+/** @var array $taskHistoryById */
+
 $pageTitle = 'Onboarding Tasks';
 $pageCSS = 'onboarding.css';
 $pageJS = 'onboarding-tasks.js';
