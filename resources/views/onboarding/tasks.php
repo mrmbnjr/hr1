@@ -309,12 +309,25 @@ require BASE_PATH . '/resources/views/includes/sidebar.php';
                 <?php foreach ($templates as $template):
                     $isSelected = (int) ($selectedTemplate['template_id'] ?? 0) === (int) $template['template_id'];
                     ?>
-                    <a class="ot-chip <?= $isSelected ? 'is-selected' : '' ?>" <?= $isSelected ? 'aria-current="page"' : '' ?>
-                        title="<?= $escape($template['template_name']) ?>"
-                        href="?page=onboarding&section=tasks&tab=templates&template_id=<?= (int) $template['template_id'] ?>">
-                        <?= $escape($template['position_name'] ?: 'All positions') ?>
-                        <span><?= (int) $template['task_count'] ?></span>
-                    </a>
+                    <div class="ot-chip-item <?= $isSelected ? 'is-selected' : '' ?>">
+                        <a class="ot-chip <?= $isSelected ? 'is-selected' : '' ?>" <?= $isSelected ? 'aria-current="page"' : '' ?>
+                            title="<?= $escape($template['template_name']) ?>"
+                            href="?page=onboarding&section=tasks&tab=templates&template_id=<?= (int) $template['template_id'] ?>">
+                            <?= $escape($template['position_name'] ?: 'All positions') ?>
+                            <span><?= (int) $template['task_count'] ?></span>
+                        </a>
+                        <?php if ($canManage && empty($template['is_default'])): ?>
+                            <form method="post" class="ot-chip-remove-form" data-confirm="Remove this task list? Tasks already assigned to new hires will stay unchanged.">
+                                <input type="hidden" name="_token" value="<?= $escape($csrfToken) ?>">
+                                <input type="hidden" name="action" value="deactivate-template">
+                                <input type="hidden" name="tab" value="templates">
+                                <input type="hidden" name="template_id" value="<?= (int) $template['template_id'] ?>">
+                                <button class="ot-chip-remove" type="submit" aria-label="Remove <?= $escape($template['position_name'] ?: $template['template_name']) ?> task list" title="Remove task list">
+                                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                                </button>
+                            </form>
+                        <?php endif; ?>
+                    </div>
                 <?php endforeach; ?>
                 <?php if ($canManage): ?>
                     <button class="ot-chip ot-chip--add" type="button" data-open-task-dialog="ot-add-list"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add list</button>
@@ -392,8 +405,40 @@ require BASE_PATH . '/resources/views/includes/sidebar.php';
                                     <?php if (!empty($phase['phase_description'])): ?><small><?= $escape($phase['phase_description']) ?></small><?php endif; ?>
                                 </span>
                                 <span class="ot-count"><?= count($phaseTasks) ?> <?= count($phaseTasks) === 1 ? 'task' : 'tasks' ?></span>
+                                <?php if ($canManage): ?>
+                                    <span class="ot-phase-actions">
+                                        <button class="ot-icon-btn" type="button" data-open-task-dialog="edit-phase-<?= (int) $phase['template_phase_id'] ?>" aria-label="Edit <?= $escape($phase['phase_name']) ?> phase" title="Edit phase"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
+                                        <button class="ot-icon-btn ot-icon-btn--danger" type="button" data-phase-delete="delete-phase-<?= (int) $phase['template_phase_id'] ?>" data-has-tasks="<?= $phaseTasks ? 'true' : 'false' ?>" aria-label="Delete <?= $escape($phase['phase_name']) ?> phase" title="<?= $phaseTasks ? 'Delete the tasks in this phase first' : 'Delete phase' ?>"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                                    </span>
+                                <?php endif; ?>
                                 <i class="fa-solid fa-chevron-down ot-chevron" aria-hidden="true"></i>
                             </summary>
+
+                            <?php if ($canManage): ?>
+                                <form id="delete-phase-<?= (int) $phase['template_phase_id'] ?>" method="post" data-confirm="Delete this empty phase?" hidden>
+                                    <input type="hidden" name="_token" value="<?= $escape($csrfToken) ?>">
+                                    <input type="hidden" name="action" value="delete-template-phase">
+                                    <input type="hidden" name="tab" value="templates">
+                                    <input type="hidden" name="template_id" value="<?= (int) $selectedTemplate['template_id'] ?>">
+                                    <input type="hidden" name="template_phase_id" value="<?= (int) $phase['template_phase_id'] ?>">
+                                </form>
+                                <dialog class="task-dialog ot-small-dialog" id="edit-phase-<?= (int) $phase['template_phase_id'] ?>" aria-labelledby="edit-phase-title-<?= (int) $phase['template_phase_id'] ?>">
+                                    <header class="task-dialog-header">
+                                        <div><h2 id="edit-phase-title-<?= (int) $phase['template_phase_id'] ?>">Edit phase</h2></div>
+                                        <button class="task-dialog-close" type="button" data-close-task-dialog aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                                    </header>
+                                    <form method="post" class="task-form-grid task-dialog-body">
+                                        <input type="hidden" name="_token" value="<?= $escape($csrfToken) ?>">
+                                        <input type="hidden" name="action" value="save-template-phase">
+                                        <input type="hidden" name="tab" value="templates">
+                                        <input type="hidden" name="template_id" value="<?= (int) $selectedTemplate['template_id'] ?>">
+                                        <input type="hidden" name="template_phase_id" value="<?= (int) $phase['template_phase_id'] ?>">
+                                        <label class="task-form-wide">Phase name<input name="phase_name" maxlength="100" value="<?= $escape($phase['phase_name']) ?>" required></label>
+                                        <label class="task-form-wide">Phase description<textarea name="phase_description" rows="3"><?= $escape($phase['phase_description'] ?? '') ?></textarea></label>
+                                        <div class="task-dialog-actions"><button class="btn-primary" type="submit"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Save phase</button></div>
+                                    </form>
+                                </dialog>
+                            <?php endif; ?>
 
                             <?php if (!$phaseTasks): ?><p class="ot-phase-empty">No tasks in this phase yet.</p><?php endif; ?>
                             <?php foreach ($phaseTasks as $taskIndex => $templateTask):

@@ -68,6 +68,23 @@
         });
     });
 
+    document.querySelectorAll('[data-phase-delete]').forEach(function (button) {
+        button.addEventListener('click', function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+
+            if (button.dataset.hasTasks === 'true') {
+                window.alert('Delete the tasks in this phase first, then remove the empty phase.');
+                return;
+            }
+
+            const form = document.getElementById(button.dataset.phaseDelete);
+            if (form) {
+                form.requestSubmit();
+            }
+        });
+    });
+
     document.querySelectorAll('[data-require-remark]').forEach(function (button) {
         button.addEventListener('click', function (event) {
             const form = button.closest('form');
@@ -158,10 +175,14 @@
 
     const activeDialogTriggers = new WeakMap();
     document.querySelectorAll('[data-open-task-dialog]').forEach(function (trigger) {
-        trigger.addEventListener('click', function () {
+        trigger.addEventListener('click', function (event) {
             const dialog = document.getElementById(trigger.dataset.openTaskDialog);
             if (!dialog || typeof dialog.showModal !== 'function') {
                 return;
+            }
+            if (trigger.closest('summary')) {
+                event.preventDefault();
+                event.stopPropagation();
             }
             activeDialogTriggers.set(dialog, trigger);
             dialog.showModal();

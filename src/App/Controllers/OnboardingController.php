@@ -222,12 +222,39 @@ class OnboardingController
                     $tab = 'templates';
                     break;
 
+                case 'deactivate-template':
+                    $this->requireTaskManager($role);
+                    $model->deactivateTemplate($templateId);
+                    $templateId = 0;
+                    $tab = 'templates';
+                    break;
+
                 case 'add-phase':
                     $this->requireTaskManager($role);
                     $model->addPhase(
                         $templateId,
                         (string) ($_POST['phase_name'] ?? ''),
                         (string) ($_POST['phase_description'] ?? '')
+                    );
+                    $tab = 'templates';
+                    break;
+
+                case 'save-template-phase':
+                    $this->requireTaskManager($role);
+                    $model->updateTemplatePhase(
+                        $templateId,
+                        (int) ($_POST['template_phase_id'] ?? 0),
+                        (string) ($_POST['phase_name'] ?? ''),
+                        (string) ($_POST['phase_description'] ?? '')
+                    );
+                    $tab = 'templates';
+                    break;
+
+                case 'delete-template-phase':
+                    $this->requireTaskManager($role);
+                    $model->deleteTemplatePhase(
+                        $templateId,
+                        (int) ($_POST['template_phase_id'] ?? 0)
                     );
                     $tab = 'templates';
                     break;

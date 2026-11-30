@@ -222,6 +222,7 @@ class OnboardingTasks
                     WHERE op.template_id = ot.template_id) AS task_count
             FROM onboarding_templates ot
             LEFT JOIN positions p ON p.position_id = ot.position_id
+            WHERE ot.is_active = TRUE
             ORDER BY ot.is_default DESC, p.position_name, ot.template_name
         ")->fetchAll(PDO::FETCH_ASSOC);
     }
@@ -237,7 +238,7 @@ class OnboardingTasks
 
     public function getTemplate(int $templateId): ?array
     {
-        $stmt = $this->db->prepare('SELECT * FROM onboarding_templates WHERE template_id = ?');
+        $stmt = $this->db->prepare('SELECT * FROM onboarding_templates WHERE template_id = ? AND is_active = TRUE');
         $stmt->execute([$templateId]);
         $template = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -303,6 +304,23 @@ class OnboardingTasks
         return (int) $this->db->lastInsertId();
     }
 
+    public function deactivateTemplate(int $templateId): void
+    {
+        $stmt = $this->db->prepare('SELECT is_default, is_active FROM onboarding_templates WHERE template_id = ?');
+        $stmt->execute([$templateId]);
+        $template = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$template || !(bool) $template['is_active']) {
+            throw new RuntimeException('The selected task list is no longer available.');
+        }
+        if ((bool) $template['is_default']) {
+            throw new RuntimeException('The All positions task list cannot be removed.');
+        }
+
+        $this->db->prepare('UPDATE onboarding_templates SET is_active = FALSE WHERE template_id = ?')
+            ->execute([$templateId]);
+    }
+
     public function addPhase(int $templateId, string $name, string $description): void
     {
         $name = trim($name);
@@ -323,6 +341,51 @@ class OnboardingTasks
             VALUES (?, ?, ?, ?)
         ");
         $stmt->execute([$templateId, $number, $name, trim($description) ?: null]);
+    }
+
+    public function updateTemplatePhase(int $templateId, int $phaseId, string $name, string $description): void
+    {
+        $name = trim($name);
+        $description = trim($description);
+        if ($name === '' || mb_strlen($name) > 100) {
+            throw new RuntimeException('Enter a phase name of 1 to 100 characters.');
+        }
+
+        $check = $this->db->prepare('SELECT 1 FROM onboarding_template_phases WHERE template_phase_id = ? AND template_id = ?');
+        $check->execute([$phaseId, $templateId]);
+        if (!$check->fetchColumn()) {
+            throw new RuntimeException('The selected phase could not be found in this task list.');
+        }
+
+        $stmt = $this->db->prepare('UPDATE onboarding_template_phases SET phase_name = ?, phase_description = ? WHERE template_phase_id = ? AND template_id = ?');
+        $stmt->execute([$name, $description !== '' ? $description : null, $phaseId, $templateId]);
+    }
+
+    public function deleteTemplatePhase(int $templateId, int $phaseId): void
+    {
+        $this->db->beginTransaction();
+        try {
+            $phase = $this->db->prepare('SELECT template_phase_id FROM onboarding_template_phases WHERE template_phase_id = ? AND template_id = ? FOR UPDATE');
+            $phase->execute([$phaseId, $templateId]);
+            if (!$phase->fetchColumn()) {
+                throw new RuntimeException('The selected phase could not be found in this task list.');
+            }
+
+            $taskCount = $this->db->prepare('SELECT COUNT(*) FROM onboarding_template_tasks WHERE template_phase_id = ?');
+            $taskCount->execute([$phaseId]);
+            if ((int) $taskCount->fetchColumn() > 0) {
+                throw new RuntimeException('Delete the tasks in this phase before deleting the phase.');
+            }
+
+            $delete = $this->db->prepare('DELETE FROM onboarding_template_phases WHERE template_phase_id = ? AND template_id = ?');
+            $delete->execute([$phaseId, $templateId]);
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
     }
 
     public function saveTemplateTask(array $data, ?int $taskId = null): void
