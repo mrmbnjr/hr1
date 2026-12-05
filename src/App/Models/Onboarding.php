@@ -148,7 +148,10 @@ class Onboarding
                     'to_review' => 0,
                 ];
 
-            $employee['current_phase'] = $this->resolveCurrentPhase($phases);
+            $employee['current_phase'] = $this->resolveCurrentPhase(
+                $phases,
+                (string) ($employee['onboarding_status'] ?? '')
+            );
             $employee['phase_tasks_total'] = 0;
             $employee['phase_tasks_done'] = 0;
             $employee['phase_tasks_submitted'] = 0;
@@ -1476,10 +1479,12 @@ class Onboarding
         );
     }
 
-    private function resolveCurrentPhase(array $phases): string
+    private function resolveCurrentPhase(array $phases, string $onboardingStatus): string
     {
         if (empty($phases)) {
-            return 'Not Started';
+            return strtolower(trim($onboardingStatus)) === 'completed'
+                ? 'Completed'
+                : 'Not Started';
         }
 
         foreach ($phases as $phase) {

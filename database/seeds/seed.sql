@@ -132,13 +132,15 @@ INSERT INTO positions (department_id, role_id, position_name) VALUES
 
 INSERT INTO job_postings (
     position_id, title, description, requirements,
-    academic_document_required, employment_type, vacancies, max_applicants,
+    salary_range, benefits, academic_document_required, employment_type, vacancies, max_applicants,
     status, closed_at, application_token, application_deadline,
     created_by, created_at
 ) VALUES
 (6, 'Inventory Clerk',
  'Keep the shop stockroom organized, record incoming products, and help the owner maintain accurate stock counts.',
  'Comfort with basic spreadsheets, careful record keeping, and some retail, stockroom, or inventory experience.',
+ 'PHP 18,000 - 22,000',
+ 'SSS, PhilHealth, Pag-IBIG, 13th-month pay, meal allowance',
  TRUE, 'Full-Time', 5, 30, 'Open', NULL,
  'a1f9c3d84e2b4a1f9d3c7e6b0a5f2c11',
  DATE_ADD(CURDATE(), INTERVAL 14 DAY), 1, DATE_SUB(@now, INTERVAL 60 DAY)),
@@ -146,6 +148,8 @@ INSERT INTO job_postings (
 (11, 'Store Manager',
  'Run daily shop operations, support the sales team, manage suppliers, and keep service and store standards on track.',
  'Several years in retail or small-shop operations, dependable leadership, and basic sales and stock reporting skills.',
+ 'PHP 35,000 - 45,000',
+ 'SSS, PhilHealth, Pag-IBIG, 13th-month pay, performance allowance, Maxicare',
  TRUE, 'Full-Time', 2, 15, 'Closed', DATE_SUB(@now, INTERVAL 150 DAY),
  'b2e8d4c95f3a4b2e8c4d6f7a1b6e3d22',
  DATE_SUB(CURDATE(), INTERVAL 160 DAY), 1, DATE_SUB(@now, INTERVAL 190 DAY)),
@@ -153,6 +157,8 @@ INSERT INTO job_postings (
 (1, 'HR Assistant',
  'Help a small business hire and onboard staff, maintain employee files, and answer everyday team questions.',
  'Organized record keeping, clear communication, and experience with office or people-support tasks.',
+ 'PHP 20,000 - 25,000',
+ 'SSS, PhilHealth, Pag-IBIG, 13th-month pay, HMO, paid leaves',
  TRUE, 'Full-Time', 1, 20, 'Closed', DATE_SUB(@now, INTERVAL 110 DAY),
  'c3d7e5b06a4c5d3f9e5c8b2a7f4d1e33',
  DATE_SUB(CURDATE(), INTERVAL 125 DAY), 1, DATE_SUB(@now, INTERVAL 150 DAY)),
@@ -160,6 +166,8 @@ INSERT INTO job_postings (
 (8, 'Delivery Coordinator',
  'Plan local deliveries, coordinate drivers and orders, and keep customers updated on delivery times.',
  'Good organization, a helpful customer manner, and familiarity with local roads or delivery scheduling.',
+ 'PHP 19,000 - 24,000',
+ 'SSS, PhilHealth, Pag-IBIG, 13th-month pay, transportation allowance',
  FALSE, 'Full-Time', 5, 30, 'Open', NULL,
  'd4c6f6a17b5d6e4a0f6d9c3b8a5e2f44',
  DATE_ADD(CURDATE(), INTERVAL 10 DAY), 1, DATE_SUB(@now, INTERVAL 40 DAY)),
@@ -167,6 +175,8 @@ INSERT INTO job_postings (
 (3, 'Bookkeeper',
  'Record daily sales and expenses, organize receipts, and help the owner keep simple accounts up to date.',
  'Basic bookkeeping knowledge, spreadsheet skills, and careful handling of financial records.',
+ 'PHP 22,000 - 28,000',
+ 'SSS, PhilHealth, Pag-IBIG, 13th-month pay, HMO, paid leaves',
  TRUE, 'Full-Time', 3, 30, 'Open', NULL,
  'e5b5a7328c6e7f5b1a7e0d4c9b6f3a55',
  DATE_ADD(CURDATE(), INTERVAL 8 DAY), 1, DATE_SUB(@now, INTERVAL 30 DAY));
@@ -602,6 +612,98 @@ INSERT INTO interviews (
 (4, 3, 'Phone',        DATE_SUB(@now, INTERVAL 12 DAY),  'N/A', 'Good communication; organized and dependable.', 'Passed', DATE_SUB(@now, INTERVAL 13 DAY)),
 (5, 2, 'Online',       DATE_ADD(@now, INTERVAL 3 DAY),   'Google Meet', 'Interview on warehouse operations and inventory reconciliation.', 'Pending', DATE_SUB(@now, INTERVAL 1 DAY)),
 (8, 3, 'Online',       DATE_ADD(@now, INTERVAL 4 DAY),   'Google Meet', 'Interview on payables, receivables, and Excel skills.', 'Pending', DATE_SUB(@now, INTERVAL 1 DAY));
+
+-- Interview recommendations for completed interviews.
+INSERT INTO interview_evaluations (
+    interview_id, evaluator_id, evaluator_role,
+    technical_skills, communication, problem_solving, culture_fit,
+    strengths, weaknesses, remarks, recommendation, created_at
+) VALUES
+(1, 2, 'MGR', 92, 88, 90, 94,
+ 'Strong inventory control knowledge and a careful work style.',
+ 'Could improve familiarity with barcode inventory systems.',
+ 'Recommend for hiring based on hands-on operations experience.',
+ 'Recommend', DATE_SUB(@now, INTERVAL 33 DAY)),
+(2, 1, 'HR', 90, 94, 88, 93,
+ 'Clear communication and direct internship experience in HR support.',
+ 'Needs more independent policy administration experience.',
+ 'A strong candidate for an entry-level HR role.',
+ 'Recommend', DATE_SUB(@now, INTERVAL 128 DAY)),
+(3, 1, 'MGR', 94, 91, 93, 95,
+ 'Demonstrated leadership, pricing, and supplier negotiation experience.',
+ 'Would benefit from training on the company HRIS.',
+ 'Highly suitable for the Store Manager position.',
+ 'Recommend', DATE_SUB(@now, INTERVAL 158 DAY)),
+(4, 3, 'HR', 84, 92, 86, 90,
+ 'Organized, responsive, and familiar with local delivery operations.',
+ 'Limited experience with enterprise dispatch software.',
+ 'Suitable for the Delivery Coordinator role.',
+ 'Recommend', DATE_SUB(@now, INTERVAL 12 DAY));
+
+-- Hiring checks for selection and pre-employment stages.
+INSERT INTO hiring_requirements (
+    application_id, stage, requirement_type, status, notes,
+    verified_by, verified_at, created_at
+) VALUES
+(1, 'Selection', 'Credential', 'Cleared', 'Inventory and operations qualifications verified.', 3, DATE_SUB(@now, INTERVAL 30 DAY), DATE_SUB(@now, INTERVAL 34 DAY)),
+(1, 'Pre-employment', 'Document', 'Cleared', 'Government ID and employment documents received.', 3, DATE_SUB(@now, INTERVAL 21 DAY), DATE_SUB(@now, INTERVAL 25 DAY)),
+(1, 'Pre-employment', 'Medical', 'Cleared', 'Pre-employment medical clearance on file.', 3, DATE_SUB(@now, INTERVAL 21 DAY), DATE_SUB(@now, INTERVAL 25 DAY)),
+(2, 'Selection', 'Credential', 'Cleared', 'Psychology degree and HR internship verified.', 3, DATE_SUB(@now, INTERVAL 120 DAY), DATE_SUB(@now, INTERVAL 125 DAY)),
+(2, 'Pre-employment', 'Document', 'Cleared', 'Required employee documents received.', 3, DATE_SUB(@now, INTERVAL 112 DAY), DATE_SUB(@now, INTERVAL 115 DAY)),
+(3, 'Selection', 'Reference', 'Cleared', 'Previous employment references completed.', 1, DATE_SUB(@now, INTERVAL 155 DAY), DATE_SUB(@now, INTERVAL 159 DAY)),
+(3, 'Pre-employment', 'Background Check', 'Cleared', 'Background check completed with no adverse findings.', 1, DATE_SUB(@now, INTERVAL 151 DAY), DATE_SUB(@now, INTERVAL 153 DAY)),
+(4, 'Selection', 'Reference', 'Cleared', 'Delivery operations references verified.', 3, DATE_SUB(@now, INTERVAL 10 DAY), DATE_SUB(@now, INTERVAL 13 DAY)),
+(4, 'Pre-employment', 'Medical', 'Cleared', 'Pre-employment medical clearance on file.', 3, DATE_SUB(@now, INTERVAL 6 DAY), DATE_SUB(@now, INTERVAL 8 DAY)),
+(5, 'Selection', 'Credential', 'Pending', 'Awaiting confirmation of industrial engineering credential.', NULL, NULL, DATE_SUB(@now, INTERVAL 2 DAY)),
+(8, 'Selection', 'Credential', 'Pending', 'CPA qualification remains for final verification.', NULL, NULL, DATE_SUB(@now, INTERVAL 2 DAY));
+
+-- Sample offer records for hired applications.
+INSERT INTO job_offers (
+    application_id, offered_position, offered_salary, employment_type,
+    start_date, terms, status, offer_expires_on, prepared_by,
+    sent_at, responded_at, response_note, created_at
+) VALUES
+(1, 'Inventory Clerk', 20000.00, 'Full-Time', DATE_SUB(CURDATE(), INTERVAL 20 DAY),
+ 'Probationary employment subject to company policy and successful completion of onboarding.',
+ 'Accepted', DATE_SUB(CURDATE(), INTERVAL 25 DAY), 3,
+ DATE_SUB(@now, INTERVAL 27 DAY), DATE_SUB(@now, INTERVAL 24 DAY), 'Offer accepted.', DATE_SUB(@now, INTERVAL 28 DAY)),
+(2, 'HR Assistant', 23000.00, 'Full-Time', DATE_SUB(CURDATE(), INTERVAL 110 DAY),
+ 'Regular employment offer subject to a completed pre-employment check.',
+ 'Accepted', DATE_SUB(CURDATE(), INTERVAL 115 DAY), 3,
+ DATE_SUB(@now, INTERVAL 117 DAY), DATE_SUB(@now, INTERVAL 114 DAY), 'Offer accepted.', DATE_SUB(@now, INTERVAL 118 DAY)),
+(3, 'Store Manager', 40000.00, 'Full-Time', DATE_SUB(CURDATE(), INTERVAL 150 DAY),
+ 'Regular position with a performance review after the initial probation period.',
+ 'Accepted', DATE_SUB(CURDATE(), INTERVAL 155 DAY), 1,
+ DATE_SUB(@now, INTERVAL 157 DAY), DATE_SUB(@now, INTERVAL 154 DAY), 'Offer accepted.', DATE_SUB(@now, INTERVAL 158 DAY)),
+(4, 'Delivery Coordinator', 22000.00, 'Full-Time', DATE_SUB(CURDATE(), INTERVAL 5 DAY),
+ 'Probationary employment subject to local route and dispatch training.',
+ 'Accepted', DATE_SUB(CURDATE(), INTERVAL 10 DAY), 3,
+ DATE_SUB(@now, INTERVAL 12 DAY), DATE_SUB(@now, INTERVAL 8 DAY), 'Offer accepted.', DATE_SUB(@now, INTERVAL 13 DAY));
+
+-- Application pipeline audit trail for representative candidates.
+INSERT INTO application_timeline (
+    application_id, from_status, to_status, action, actor_user_id, note, created_at
+) VALUES
+(1, NULL, 'Submitted', 'Application submitted', NULL, 'Candidate submitted the application.', DATE_SUB(@now, INTERVAL 50 DAY)),
+(1, 'Submitted', 'Under Review', 'Moved to under review', 1, 'Initial resume screening completed.', DATE_SUB(@now, INTERVAL 48 DAY)),
+(1, 'Under Review', 'Interview', 'Interview scheduled', 2, 'Inventory operations interview scheduled.', DATE_SUB(@now, INTERVAL 34 DAY)),
+(1, 'Interview', 'Selection', 'Interview passed', 2, 'Candidate recommended for final hiring checks.', DATE_SUB(@now, INTERVAL 33 DAY)),
+(1, 'Selection', 'Offer', 'Offer prepared', 3, 'Employment offer approved.', DATE_SUB(@now, INTERVAL 27 DAY)),
+(1, 'Offer', 'Hired', 'Offer accepted', 3, 'Candidate accepted and was converted to an employee.', DATE_SUB(@now, INTERVAL 24 DAY)),
+(2, NULL, 'Submitted', 'Application submitted', NULL, 'Candidate submitted the application.', DATE_SUB(@now, INTERVAL 140 DAY)),
+(2, 'Submitted', 'Under Review', 'Moved to under review', 1, 'HR qualifications reviewed.', DATE_SUB(@now, INTERVAL 138 DAY)),
+(2, 'Under Review', 'Interview', 'Interview scheduled', 1, 'Online HR interview scheduled.', DATE_SUB(@now, INTERVAL 129 DAY)),
+(2, 'Interview', 'Selection', 'Interview passed', 1, 'Recommendation submitted for the HR role.', DATE_SUB(@now, INTERVAL 128 DAY)),
+(2, 'Selection', 'Offer', 'Offer prepared', 3, 'Employment offer prepared.', DATE_SUB(@now, INTERVAL 117 DAY)),
+(2, 'Offer', 'Hired', 'Offer accepted', 3, 'Candidate accepted and was converted to an employee.', DATE_SUB(@now, INTERVAL 114 DAY)),
+(5, NULL, 'Submitted', 'Application submitted', NULL, 'Candidate submitted the application.', DATE_SUB(@now, INTERVAL 9 DAY)),
+(5, 'Submitted', 'Under Review', 'Moved to under review', 1, 'Academic and work experience checks completed.', DATE_SUB(@now, INTERVAL 7 DAY)),
+(5, 'Under Review', 'Interview', 'Interview scheduled', 2, 'Interview scheduled for operations and inventory.', DATE_SUB(@now, INTERVAL 1 DAY)),
+(7, NULL, 'Submitted', 'Application submitted', NULL, 'Application received.', DATE_SUB(@now, INTERVAL 4 DAY)),
+(7, 'Submitted', 'Rejected', 'Application rejected', 1, 'Academic credential did not satisfy the job requirement.', DATE_SUB(@now, INTERVAL 1 DAY)),
+(8, NULL, 'Submitted', 'Application submitted', NULL, 'Bookkeeper application received.', DATE_SUB(@now, INTERVAL 12 DAY)),
+(8, 'Submitted', 'Under Review', 'Moved to under review', 3, 'Accounting qualifications reviewed.', DATE_SUB(@now, INTERVAL 10 DAY)),
+(8, 'Under Review', 'Interview', 'Interview scheduled', 3, 'Interview scheduled for bookkeeping competencies.', DATE_SUB(@now, INTERVAL 2 DAY));
 
 
 -- =====================================================================
