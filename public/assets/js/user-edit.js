@@ -48,7 +48,20 @@
             return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim()) ? '' : 'Enter a valid email address.';
         },
         role_id: function (v) { return v ? '' : 'Select a role.'; },
-        status: function (v) { return (v === 'Active' || v === 'Inactive') ? '' : 'Select a status.'; }
+        status: function (v) { return (v === 'Active' || v === 'Inactive') ? '' : 'Select a status.'; },
+        new_password: function (v) {
+            if (!v && !form.elements.confirm_password.value) return '';
+            if (!v) return 'Enter a new password.';
+            if (v.length < 8) return 'Use at least 8 characters.';
+            if (v.length > 4096) return 'The password is too long.';
+            return /[A-Za-z]/.test(v) && /\d/.test(v) ? '' : 'Include at least one letter and one number.';
+        },
+        confirm_password: function (v) {
+            var password = form.elements.new_password.value;
+            if (!v && !password) return '';
+            if (!v) return 'Confirm the new password.';
+            return v === password ? '' : 'The passwords do not match.';
+        }
     };
 
     function validateField(name) {
@@ -65,6 +78,9 @@
         el.addEventListener('blur', function () { validateField(name); });
         el.addEventListener('input', function () {
             if (field(el).classList.contains('has-error')) validateField(name);
+            if (name === 'new_password' && form.elements.confirm_password.value) {
+                validateField('confirm_password');
+            }
         });
     });
 

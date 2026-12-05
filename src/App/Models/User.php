@@ -111,7 +111,8 @@ class User
 
     /**
      * Update the full sign-in identity and access of an account in one
-     * statement: username, sign-in email, role and status.
+     * statement: username, sign-in email, role and status. An optional
+     * administrator password reset also forces a change at next sign-in.
      *
      * When the sign-in email actually changes we clear `email_verified_at`,
      * because a brand new address has not been verified yet.
@@ -122,7 +123,8 @@ class User
         string $email,
         int $roleId,
         string $status,
-        bool $resetVerification = false
+        bool $resetVerification = false,
+        ?string $passwordHash = null
     ): bool {
         $sql = 'UPDATE users
                 SET username = :username,
@@ -134,17 +136,38 @@ class User
             $sql .= ', email_verified_at = NULL';
         }
 
+        if ($passwordHash !== null) {
+            $sql .= ', password = :password, must_change_password = 1';
+        }
+
         $sql .= ' WHERE user_id = :user_id';
 
         $stmt = $this->db->prepare($sql);
 
-        return $stmt->execute([
+        $params = [
             ':username' => $username,
             ':email'    => $email,
             ':role_id'  => $roleId,
             ':status'   => $status,
             ':user_id'  => $userId,
-        ]);
+        ];
+        if ($passwordHash !== null) {
+            $params[':password'] = $passwordHash;
+        }
+
+        return $stmt->execute($params);
+    }
+
+    /** Invalidate outstanding email reset codes after an administrator reset. */
+    public function invalidatePasswordResetCodes(int $userId): bool
+    {
+        $stmt = $this->db->prepare(
+            'UPDATE password_reset_codes
+             SET used_at = NOW()
+             WHERE user_id = :user_id AND used_at IS NULL'
+        );
+
+        return $stmt->execute([':user_id' => $userId]);
     }
 
     public function setStatus(int $userId, string $status): bool

@@ -3,10 +3,9 @@
  * Admin editor for an employee profile launched from User Management.
  * Admin: edit a user's personal information.
  *
- * Presentation only — no schema, query or field-contract changes. The
- * editable inputs map 1:1 to what UserManagementController::updateProfile()
- * accepts: first_name, last_name, email, phone, address. Everything else on
- * this screen is read-only context rendered from the profile lookup.
+ * The editable fields are handled by UserManagementController::updateProfile().
+ * Password fields are optional; when supplied, the admin sets a temporary
+ * password and the user must change it at their next sign-in.
  */
 
 $pageTitle = 'Edit Profile';
@@ -138,6 +137,7 @@ $dash = static fn (string $value): string => $value !== '' ? $value : '—';
 
         <form id="editProfileForm" class="ue-main" action="?page=user-management-profile-update" method="post" novalidate>
             <input type="hidden" name="id" value="<?= e($user['id'] ?? '') ?>">
+            <input type="hidden" name="csrf_token" value="<?= e($csrfToken ?? '') ?>">
 
             <!-- Personal information -->
             <section class="ue-card" aria-labelledby="ue-personal-heading">
@@ -288,6 +288,28 @@ $dash = static fn (string $value): string => $value !== '' ? $value : '—';
                             <i class="fa-solid fa-chevron-down ue-caret" aria-hidden="true"></i>
                         </div>
                         <small class="ue-hint">Inactive accounts cannot sign in.</small>
+                        <small class="ue-error" role="alert"></small>
+                    </div>
+
+                    <div class="ue-field">
+                        <label for="new_password">New password</label>
+                        <div class="ue-input">
+                            <i class="fa-solid fa-key" aria-hidden="true"></i>
+                            <input type="password" id="new_password" name="new_password"
+                                   minlength="8" maxlength="4096" autocomplete="new-password">
+                        </div>
+                        <small class="ue-hint">At least 8 characters, with a letter and a number. Leave blank to keep the current password.</small>
+                        <small class="ue-error" role="alert"></small>
+                    </div>
+
+                    <div class="ue-field">
+                        <label for="confirm_password">Confirm new password</label>
+                        <div class="ue-input">
+                            <i class="fa-solid fa-key" aria-hidden="true"></i>
+                            <input type="password" id="confirm_password" name="confirm_password"
+                                   minlength="8" maxlength="4096" autocomplete="new-password">
+                        </div>
+                        <small class="ue-hint">The user will choose a new password at their next sign-in.</small>
                         <small class="ue-error" role="alert"></small>
                     </div>
 

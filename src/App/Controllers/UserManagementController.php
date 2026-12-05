@@ -33,6 +33,11 @@ class UserManagementController
     {
         Auth::requireRole(['ADMIN']);
 
+        if (empty($_SESSION['user_management_csrf_token'])) {
+            $_SESSION['user_management_csrf_token'] = bin2hex(random_bytes(32));
+        }
+        $csrfToken = (string) $_SESSION['user_management_csrf_token'];
+
         $userId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT);
         if (!$userId || $userId < 1) {
             $this->flash('error', 'Select a valid user profile to edit.');
@@ -48,9 +53,7 @@ class UserManagementController
         }
 
         // Editable fields (posted back) + read-only context (never posted).
-        // The update handler below accepts the editable set plus the account
-        // keys (username, account_email, role_id, status); the remaining keys
-        // are strictly for display on the editor page.
+        // Password values are intentionally never loaded into the view.
         $user = [
             'id' => (int) $profile['user_id'],
             'badge_id' => $profile['employee_number'] ?? '',
@@ -86,6 +89,12 @@ class UserManagementController
     public function updateProfile(): void
     {
         Auth::requireRole(['ADMIN']);
+
+        $sessionToken = (string) ($_SESSION['user_management_csrf_token'] ?? '');
+        $postedToken = (string) ($_POST['csrf_token'] ?? '');
+        if ($sessionToken === '' || !hash_equals($sessionToken, $postedToken)) {
+            $this->jsonResponse(403, ['success' => false, 'message' => 'Your session expired. Refresh the page and try again.']);
+        }
 
         $userId = filter_var($_POST['id'] ?? null, FILTER_VALIDATE_INT);
         if (!$userId || $userId < 1) {
@@ -162,13 +171,54 @@ class UserManagementController
                 $this->jsonResponse(422, ['success' => false, 'message' => 'You cannot disable your own account.']);
             }
 
+            /* ---------- Optional administrator password reset ---------- */
+            $newPassword = (string) ($_POST['new_password'] ?? '');
+            $confirmPassword = (string) ($_POST['confirm_password'] ?? '');
+            $passwordHash = null;
+
+            if ($newPassword !== '' || $confirmPassword !== '') {
+                $passwordErrors = [];
+                if ($newPassword === '') {
+                    $passwordErrors['new_password'] = 'Enter a new password.';
+                } elseif (strlen($newPassword) < 8) {
+                    $passwordErrors['new_password'] = 'Use at least 8 characters.';
+                } elseif (strlen($newPassword) > 4096) {
+                    $passwordErrors['new_password'] = 'The password is too long.';
+                } elseif (!preg_match('/[A-Za-z]/', $newPassword) || !preg_match('/\d/', $newPassword)) {
+                    $passwordErrors['new_password'] = 'Include at least one letter and one number.';
+                }
+
+                if ($confirmPassword === '') {
+                    $passwordErrors['confirm_password'] = 'Confirm the new password.';
+                } elseif ($newPassword !== $confirmPassword) {
+                    $passwordErrors['confirm_password'] = 'The passwords do not match.';
+                }
+
+                if ($passwordErrors !== []) {
+                    $this->jsonResponse(422, [
+                        'success' => false,
+                        'message' => 'Correct the password fields and try again.',
+                        'errors' => $passwordErrors,
+                    ]);
+                }
+
+                $passwordHash = password_hash($newPassword, PASSWORD_DEFAULT);
+                if ($passwordHash === false) {
+                    throw new RuntimeException('The password could not be secured. Please try again.');
+                }
+            }
+
             $emailChanged = strcasecmp($accountEmail, (string) ($profile['account_email'] ?? '')) !== 0;
 
             /* ---------- Persist (account + personal in one transaction) ---------- */
             $db->beginTransaction();
 
-            if (!$this->users->updateAccountFull((int) $userId, $username, $accountEmail, (int) $roleId, $status, $emailChanged)) {
+            if (!$this->users->updateAccountFull((int) $userId, $username, $accountEmail, (int) $roleId, $status, $emailChanged, $passwordHash)) {
                 throw new RuntimeException('The account update did not complete.');
+            }
+
+            if ($passwordHash !== null && !$this->users->invalidatePasswordResetCodes((int) $userId)) {
+                throw new RuntimeException('The password reset could not be completed.');
             }
 
             if (!$profiles->updatePersonalInfo($applicantId, [
@@ -204,6 +254,9 @@ class UserManagementController
         $message = 'Profile and account updated successfully.';
         if ($emailChanged) {
             $message .= ' The new sign-in email must be verified before the next sign-in code is trusted.';
+        }
+        if ($passwordHash !== null) {
+            $message .= ' The user must choose a new password at their next sign-in.';
         }
 
         $this->jsonResponse(200, [
