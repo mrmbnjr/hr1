@@ -863,12 +863,12 @@ INSERT INTO onboarding_template_tasks
     (template_phase_id, title, instructions, task_type, assigned_to, verified_by, is_required, due_days_offset, sort_order)
 SELECT template_phase_id, 'Activate your account and change your temporary password',
        'Sign in using the account details provided and set a secure password.',
-       'Account Setup', 'New Hire', 'HR Staff', TRUE, 0, 1
+       'Account Setup', 'New Hire', 'Automatic', TRUE, 0, 1
 FROM onboarding_template_phases WHERE template_id = @default_template_id AND phase_number = 1
 UNION ALL
 SELECT template_phase_id, 'Complete personal information and emergency contact',
        'Review your profile and provide current contact information.',
-       'Form / Information', 'New Hire', 'HR Staff', TRUE, 0, 2
+       'Form / Information', 'New Hire', 'Automatic', TRUE, 0, 2
 FROM onboarding_template_phases WHERE template_id = @default_template_id AND phase_number = 1
 UNION ALL
 SELECT template_phase_id, 'Upload employment requirements',
@@ -893,7 +893,7 @@ FROM onboarding_template_phases WHERE template_id = @default_template_id AND pha
 UNION ALL
 SELECT template_phase_id, 'Complete ESS profile and attendance setup',
        'Complete your employee self-service profile and attendance registration.',
-       'Account Setup', 'New Hire', 'HR Staff', TRUE, NULL, 1
+       'Account Setup', 'New Hire', 'Automatic', TRUE, NULL, 1
 FROM onboarding_template_phases WHERE template_id = @default_template_id AND phase_number = 3
 UNION ALL
 SELECT template_phase_id, 'Grant role-based system access',
@@ -923,7 +923,7 @@ FROM onboarding_template_phases WHERE template_id = @default_template_id AND pha
 UNION ALL
 SELECT template_phase_id, 'Submit onboarding feedback',
        'Share feedback about your onboarding experience.',
-       'Form / Information', 'New Hire', 'HR Staff', FALSE, NULL, 3
+       'Form / Information', 'New Hire', 'Automatic', FALSE, NULL, 3
 FROM onboarding_template_phases WHERE template_id = @default_template_id AND phase_number = 5;
 
 INSERT INTO onboarding_task_phases

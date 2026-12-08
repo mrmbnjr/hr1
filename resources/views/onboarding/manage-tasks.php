@@ -129,7 +129,7 @@ require BASE_PATH . '/resources/views/includes/sidebar.php';
                                 <option value="">Role queue</option>
                                 <?php foreach ($staffUsers as $staffUser): ?><option value="<?= (int) $staffUser['user_id'] ?>" data-role="<?= $escape($staffUser['role_code']) ?>"><?= $escape($staffUser['username']) ?> (<?= $escape($staffUser['role_code']) ?>)</option><?php endforeach; ?>
                             </select></label>
-                            <label>Verified by<select name="verified_by" class="task-verifier-select"><option>HR Staff</option><option>Manager</option><option>Automatic</option></select></label>
+                            <label>Verified by<select name="verified_by" class="task-verifier-select"><option value="HR Staff">HR Staff review</option><option value="Manager">Manager review</option><option value="Automatic">Automatic (no review)</option></select></label>
                         </fieldset>
                         <fieldset class="task-form-group">
                             <legend>Schedule</legend>

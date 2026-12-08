@@ -1,7 +1,6 @@
 <?php
 
 /** @var array<int, array<string, mixed>> $employeeTasks */
-/** @var array<int, array<string, mixed>> $employeeTaskPhases */
 /** @var string $csrfToken */
 /** @var array $taskHistoryById */
 
@@ -44,238 +43,7 @@ require BASE_PATH . '/resources/views/includes/sidebar.php';
         <?php require BASE_PATH . '/resources/views/components/_alert.php'; ?>
 
         <?php if (($role ?? '') === 'EMP'): ?>
-            <?php
-            $doneTasks = count(array_filter($employeeTasks, static fn($task) => in_array($task['status'], ['completed', 'waived'], true)));
-            $taskTotal = count($employeeTasks);
-            $percent = $taskTotal > 0 ? (int) round($doneTasks * 100 / $taskTotal) : 0;
-            $tasksByPhase = [];
-            foreach ($employeeTasks as $task) {
-                $tasksByPhase[(int) $task['task_phase_id']][] = $task;
-            }
-            $nextTask = null;
-            $nextTaskPriority = PHP_INT_MAX;
-            foreach ($employeeTasks as $candidate) {
-                if (
-                    $candidate['assigned_to'] === 'New Hire'
-                    && in_array($candidate['status'], ['not-started', 'in-progress', 'needs-revision'], true)
-                    && $candidate['phase_status'] === 'in-progress'
-                ) {
-                    $priority = $candidate['status'] === 'needs-revision'
-                        ? 0
-                        : (!empty($candidate['is_overdue']) ? 1 : 2);
-                    if ($priority < $nextTaskPriority) {
-                        $nextTask = $candidate;
-                        $nextTaskPriority = $priority;
-                    }
-                }
-            }
-            ?>
-            <header class="tasks-heading employee-welcome-card">
-                <div>
-                    <p class="tasks-eyebrow">EMPLOYEE SELF-SERVICE</p>
-                    <h1>Onboarding Checklist</h1>
-                    <p>Complete your assigned steps and check back for updates from HR and your manager.</p>
-                    <div class="welcome-next-task">
-                        <i class="fa-solid <?= $nextTask ? $taskTypeIcon($nextTask['task_type']) : 'fa-circle-check' ?>" aria-hidden="true"></i>
-                        <span>
-                            <strong><?= $nextTask ? 'Next task' : "You're all caught up" ?></strong>
-                            <span><?= $nextTask ? $escape($nextTask['title']) : 'There are no available tasks in your current phase.' ?></span>
-                        </span>
-                    </div>
-                </div>
-                <div class="tasks-progress-summary">
-                    <strong><?= $percent ?>%</strong>
-                    <span><?= $doneTasks ?> of <?= $taskTotal ?> tasks complete</span>
-                    <div class="task-progress-track" role="progressbar" aria-valuenow="<?= $percent ?>" aria-valuemin="0" aria-valuemax="100">
-                        <span style="width: <?= $percent ?>%"></span>
-                    </div>
-                </div>
-            </header>
-
-            <?php if (!$employeeTaskPhases): ?>
-                <section class="task-empty-state">
-                    <i class="fa-solid fa-list-check" aria-hidden="true"></i>
-                    <h2>Your checklist is being prepared</h2>
-                    <p>HR will assign your onboarding tasks. Contact HR if you need help.</p>
-                </section>
-            <?php else: ?>
-                <nav class="employee-phase-stepper" aria-label="Onboarding phase progress">
-                    <?php foreach ($employeeTaskPhases as $phase):
-                        $stepState = $phase['status'];
-                        ?>
-                        <div class="employee-phase-step employee-phase-step--<?= $escape($stepState) ?>" aria-current="<?= $stepState === 'in-progress' ? 'step' : 'false' ?>">
-                            <span class="employee-phase-step-marker">
-                                <?php if ($stepState === 'completed'): ?><i class="fa-solid fa-check" aria-hidden="true"></i>
-                                <?php elseif ($stepState === 'locked'): ?><i class="fa-solid fa-lock" aria-hidden="true"></i>
-                                <?php else: ?><?= (int) $phase['phase_number'] ?><?php endif; ?>
-                            </span>
-                            <span class="employee-phase-step-label"><?= $escape($phase['phase_name']) ?></span>
-                        </div>
-                    <?php endforeach; ?>
-                </nav>
-                <div class="employee-phase-list">
-                    <?php foreach ($employeeTaskPhases as $phase):
-                        $phaseTasks = $tasksByPhase[(int) $phase['task_phase_id']] ?? [];
-                        $phaseStatus = $phase['status'];
-                        $phaseDone = $phaseStatus === 'completed';
-                        ?>
-                        <details class="employee-phase <?= $phaseStatus === 'locked' ? 'is-locked' : '' ?>" <?= $phaseStatus === 'in-progress' ? 'open' : '' ?>>
-                            <summary class="employee-phase-header">
-                                <span class="phase-number"><?= (int) $phase['phase_number'] ?></span>
-                                <div>
-                                    <h2><?= $escape($phase['phase_name']) ?></h2>
-                                    <p><?= $escape($phase['phase_description'] ?: 'Complete the tasks in this phase.') ?></p>
-                                </div>
-                                <span class="task-status task-status--<?= $escape($phaseStatus) ?>">
-                                    <?= $phaseDone ? 'Completed' : ($phaseStatus === 'locked' ? 'Locked' : 'In Progress') ?>
-                                </span>
-                                <i class="fa-solid fa-chevron-down employee-phase-chevron" aria-hidden="true"></i>
-                            </summary>
-                            <?php if ($phaseStatus === 'locked'): ?>
-                                <p class="phase-locked-note"><i class="fa-solid fa-lock" aria-hidden="true"></i>
-                                    This phase unlocks after required tasks in the previous phase are complete.
-                                </p>
-                            <?php endif; ?>
-
-                            <div class="employee-task-list">
-                                <?php if (!$phaseTasks): ?><p class="task-empty-inline">No tasks are currently assigned in this phase.</p><?php endif; ?>
-                                <?php foreach ($phaseTasks as $task):
-                                    $status = (string) $task['status'];
-                                    $newHireAction = $task['assigned_to'] === 'New Hire';
-                                    $canStart = $newHireAction && $status === 'not-started' && $phaseStatus === 'in-progress';
-                                    $canSubmit = $newHireAction
-                                        && in_array($status, ['in-progress', 'needs-revision'], true)
-                                        && $phaseStatus === 'in-progress';
-                                    $dueLabel = !empty($task['due_date']) ? date('M j, Y', strtotime($task['due_date'])) : 'No due date';
-                                    $dialogId = 'task-detail-' . (int) $task['task_id'];
-                                    $taskActionLabel = [
-                                        'Document Upload' => 'Upload',
-                                        'Form / Information' => 'Fill out',
-                                        'Acknowledgment' => 'Acknowledge',
-                                        'Orientation / Event' => 'View schedule',
-                                        'Training' => 'Submit completion',
-                                        'Quiz / Assessment' => 'Report quiz score',
-                                        'Account Setup' => 'Submit setup details',
-                                        'HR / Internal Action' => 'View task',
-                                        'Evaluation' => 'Submit evaluation',
-                                    ][$task['task_type']] ?? 'View task';
-                                    ?>
-                                    <article class="employee-task-card <?= !empty($task['is_overdue']) ? 'is-overdue' : '' ?> <?= $status === 'needs-revision' ? 'needs-revision' : '' ?>">
-                                        <div class="employee-task-main">
-                                            <div class="employee-task-title-row">
-                                                <span class="task-type-icon" aria-hidden="true"><i class="fa-solid <?= $taskTypeIcon($task['task_type']) ?>"></i></span>
-                                                <h3><?= $escape($task['title']) ?></h3>
-                                            </div>
-                                            <div class="employee-task-meta">
-                                                <span><i class="fa-solid <?= $taskTypeIcon($task['task_type']) ?>" aria-hidden="true"></i><?= $escape($task['task_type']) ?></span>
-                                                <span><i class="fa-regular fa-calendar" aria-hidden="true"></i><?= $escape($dueLabel) ?></span>
-                                                <span class="task-requirement <?= !empty($task['is_required']) ? 'is-required' : 'is-optional' ?>">
-                                                    <?= !empty($task['is_required']) ? 'Required' : 'Optional' ?>
-                                                </span>
-                                                <?php if (!$newHireAction): ?>
-                                                    <span class="waiting-on"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i>Waiting on <?= $escape($task['assigned_to']) ?></span>
-                                                <?php endif; ?>
-                                            </div>
-                                            <?php if (!empty($task['instructions'])): ?>
-                                                <p class="employee-task-instructions"><?= $escape($task['instructions']) ?></p>
-                                            <?php endif; ?>
-                                        </div>
-                                        <div class="employee-task-state">
-                                            <span class="task-status task-status--<?= $escape($status) ?>">
-                                                <i class="fa-solid <?= $status === 'completed' ? 'fa-check' : ($status === 'locked' ? 'fa-lock' : ($status === 'needs-revision' ? 'fa-rotate-left' : 'fa-clock')) ?>" aria-hidden="true"></i>
-                                                <?= $escape($taskStatusLabels[$status] ?? $status) ?>
-                                            </span>
-                                            <?php if (!empty($task['is_overdue'])): ?><span class="task-overdue-flag"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>Overdue</span><?php endif; ?>
-                                        </div>
-                                        <?php if ($newHireAction): ?>
-                                            <?php if ($canStart): ?>
-                                                <form method="post" class="employee-task-submit">
-                                                    <input type="hidden" name="_token" value="<?= $escape($csrfToken) ?>">
-                                                    <input type="hidden" name="action" value="start-task">
-                                                    <input type="hidden" name="tab" value="progress">
-                                                    <input type="hidden" name="task_id" value="<?= (int) $task['task_id'] ?>">
-                                                    <button class="btn-primary btn-sm" type="submit"><i class="fa-solid fa-play" aria-hidden="true"></i> Start task</button>
-                                                </form>
-                                            <?php elseif ($canSubmit || in_array($status, ['submitted', 'completed', 'waived', 'needs-revision'], true)): ?>
-                                                <button class="btn-outline btn-sm" type="button" data-open-task-dialog="<?= $escape($dialogId) ?>">
-                                                    <?= $canSubmit ? '<i class="fa-solid ' . $taskTypeIcon($task['task_type']) . '" aria-hidden="true"></i> ' . $escape($taskActionLabel) : 'View details' ?>
-                                                </button>
-                                            <?php else: ?>
-                                                <button class="btn-outline btn-sm" type="button" disabled><i class="fa-solid fa-lock" aria-hidden="true"></i> Locked</button>
-                                            <?php endif; ?>
-                                        <?php endif; ?>
-
-                                        <dialog class="task-dialog employee-task-dialog" id="<?= $escape($dialogId) ?>" aria-labelledby="<?= $escape($dialogId) ?>-title">
-                                            <header class="task-dialog-header">
-                                                <div>
-                                                    <p class="tasks-eyebrow"><?= $escape($task['task_type']) ?></p>
-                                                    <h2 id="<?= $escape($dialogId) ?>-title"><?= $escape($task['title']) ?></h2>
-                                                </div>
-                                                <button class="task-dialog-close" type="button" data-close-task-dialog aria-label="Close task details"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
-                                            </header>
-                                            <div class="task-dialog-body">
-                                                <?php if (!empty($task['instructions'])): ?><p class="employee-task-instructions"><?= nl2br($escape($task['instructions'])) ?></p><?php endif; ?>
-                                                <?php if (!empty($task['resource_url'])): ?>
-                                                    <a class="task-resource-link" href="<?= $escape($task['resource_url']) ?>" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> Open task resource</a>
-                                                <?php endif; ?>
-                                                <?php if (!empty($task['schedule_at'])): ?>
-                                                    <p class="task-event-detail"><i class="fa-regular fa-clock" aria-hidden="true"></i>
-                                                        <?= $escape(date('M j, Y g:i A', strtotime($task['schedule_at']))) ?>
-                                                        <?php if (!empty($task['location'])): ?> · <?= $escape($task['location']) ?><?php endif; ?>
-                                                        <?php if (!empty($task['facilitator'])): ?> · <?= $escape($task['facilitator']) ?><?php endif; ?>
-                                                    </p>
-                                                <?php endif; ?>
-                                                <?php if (!empty($task['latest_remarks'])): ?><p class="task-review-remark"><strong>HR / Manager remark:</strong> <?= $escape($task['latest_remarks']) ?></p><?php endif; ?>
-                                                <?php if (!empty($task['latest_submission_id']) && !empty($task['latest_filename'])): ?>
-                                                    <a class="task-resource-link" href="?page=onboarding-task-file&submission_id=<?= (int) $task['latest_submission_id'] ?>"><i class="fa-solid fa-paperclip" aria-hidden="true"></i><?= $escape($task['latest_filename']) ?></a>
-                                                <?php endif; ?>
-                                                <?php if (!empty($taskHistoryById[(int) $task['task_id']])): ?>
-                                                    <details class="task-submission-history-details">
-                                                        <summary>Submission history (<?= (int) $task['submission_count'] ?>)</summary>
-                                                        <?php foreach ($taskHistoryById[(int) $task['task_id']] as $historyItem): ?>
-                                                            <p>
-                                                                <?= $escape(date('M j, Y g:i A', strtotime($historyItem['submitted_at']))) ?>
-                                                                <?php if (!empty($historyItem['review_result'])): ?> · <?= $escape($historyItem['review_result']) ?><?php endif; ?>
-                                                                <?php if (!empty($historyItem['reviewer_remarks'])): ?> · <?= $escape($historyItem['reviewer_remarks']) ?><?php endif; ?>
-                                                                <?php if (!empty($historyItem['original_filename'])): ?> · <a href="?page=onboarding-task-file&submission_id=<?= (int) $historyItem['submission_id'] ?>"><?= $escape($historyItem['original_filename']) ?></a><?php endif; ?>
-                                                            </p>
-                                                        <?php endforeach; ?>
-                                                    </details>
-                                                <?php endif; ?>
-                                                <?php if ($canSubmit): ?>
-                                                    <form class="employee-task-submit task-dialog-form" method="post" enctype="multipart/form-data">
-                                                        <input type="hidden" name="_token" value="<?= $escape($csrfToken) ?>">
-                                                        <input type="hidden" name="action" value="submit-task">
-                                                        <input type="hidden" name="tab" value="progress">
-                                                        <input type="hidden" name="task_id" value="<?= (int) $task['task_id'] ?>">
-                                                        <?php if ($task['task_type'] === 'Document Upload'): ?>
-                                                            <label for="task-file-<?= (int) $task['task_id'] ?>">Upload file</label>
-                                                            <input id="task-file-<?= (int) $task['task_id'] ?>" type="file" name="task_file" required accept="<?= $escape($task['allowed_file_types'] ? '.' . str_replace(',', ',.', $task['allowed_file_types']) : '.pdf,.jpg,.jpeg,.png,.doc,.docx') ?>">
-                                                        <?php elseif ($task['task_type'] === 'Acknowledgment'): ?>
-                                                            <label class="task-acknowledgment"><input type="checkbox" name="acknowledged" value="1" required> I have read and agree to the policy or information above.</label>
-                                                        <?php elseif ($task['task_type'] === 'Quiz / Assessment'): ?>
-                                                            <label for="task-response-<?= (int) $task['task_id'] ?>">Score reported from the assessment (0-100)</label>
-                                                            <input id="task-response-<?= (int) $task['task_id'] ?>" type="number" name="response_text" min="0" max="100" step="1" required>
-                                                        <?php else: ?>
-                                                            <label for="task-response-<?= (int) $task['task_id'] ?>">Your response</label>
-                                                            <textarea id="task-response-<?= (int) $task['task_id'] ?>" name="response_text" rows="3" required placeholder="Enter your response..."></textarea>
-                                                        <?php endif; ?>
-                                                        <button class="btn-primary" type="submit"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> <?= $task['task_type'] === 'Acknowledgment' ? 'Acknowledge' : 'Submit task' ?></button>
-                                                    </form>
-                                                <?php elseif (!$newHireAction): ?>
-                                                    <p class="task-waiting-note"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> This task is assigned to <?= $escape($task['assigned_to']) ?>.</p>
-                                                <?php elseif ($status === 'submitted'): ?>
-                                                    <p class="task-waiting-note"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> Submitted and waiting for review.</p>
-                                                <?php endif; ?>
-                                            </div>
-                                        </dialog>
-                                    </article>
-                                <?php endforeach; ?>
-                            </div>
-                        </details>
-                    <?php endforeach; ?>
-                </div>
-            <?php endif; ?>
+            <?php require BASE_PATH . '/resources/views/onboarding/employee-checklist.php'; ?>
         <?php else: ?>
             <?php
             $templates = $templates ?? [];
@@ -540,7 +308,7 @@ require BASE_PATH . '/resources/views/includes/sidebar.php';
                                                 </option>
                                             <?php endforeach; ?>
                                         </select></label>
-                                        <label>Verified by<select name="verified_by" class="task-verifier-select"><?php foreach (['HR Staff', 'Manager', 'Automatic'] as $value): ?><option <?= $value === $templateTask['verified_by'] ? 'selected' : '' ?>><?= $escape($value) ?></option><?php endforeach; ?></select></label>
+                                        <label>Verified by<select name="verified_by" class="task-verifier-select"><?php foreach (['HR Staff' => 'HR Staff review', 'Manager' => 'Manager review', 'Automatic' => 'Automatic (no review)'] as $value => $verifierLabel): ?><option value="<?= $escape($value) ?>" <?= $value === $templateTask['verified_by'] ? 'selected' : '' ?>><?= $escape($verifierLabel) ?></option><?php endforeach; ?></select></label>
                                         <label>Prerequisite task<select name="prerequisite_template_task_id">
                                             <option value="">None</option>
                                             <?php foreach ($selectedTemplate['tasks'] as $prerequisite): ?>
@@ -598,7 +366,7 @@ require BASE_PATH . '/resources/views/includes/sidebar.php';
                                         <option value="">Role queue</option>
                                         <?php foreach ($staffUsers as $staffUser): ?><option value="<?= (int) $staffUser['user_id'] ?>" data-role="<?= $escape($staffUser['role_code']) ?>"><?= $escape($staffUser['username']) ?> (<?= $escape($staffUser['role_code']) ?>)</option><?php endforeach; ?>
                                     </select></label>
-                                    <label>Verified by<select name="verified_by" class="task-verifier-select"><option>HR Staff</option><option>Manager</option><option>Automatic</option></select></label>
+                                    <label>Verified by<select name="verified_by" class="task-verifier-select"><option value="HR Staff">HR Staff review</option><option value="Manager">Manager review</option><option value="Automatic">Automatic (no review)</option></select></label>
                                     <label>Prerequisite task<select name="prerequisite_template_task_id">
                                         <option value="">None</option>
                                         <?php foreach ($selectedTemplate['tasks'] as $prerequisite): ?>

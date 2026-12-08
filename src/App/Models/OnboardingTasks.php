@@ -9,6 +9,18 @@ use RuntimeException;
 
 class OnboardingTasks
 {
+    /**
+     * Task types the candidate completes by themselves, so HR can accept the
+     * submission automatically instead of reviewing it one by one.
+     * Uploads, assessments, events and staff actions still need a person.
+     */
+    private const AUTO_VERIFIABLE_TYPES = [
+        'Acknowledgment',
+        'Form / Information',
+        'Account Setup',
+        'Training',
+    ];
+
     private PDO $db;
 
     public function __construct()
@@ -452,8 +464,8 @@ class OnboardingTasks
                 $cursor = $next->fetchColumn();
             }
         }
-        if ($verifiedBy === 'Automatic' && $taskType !== 'Acknowledgment') {
-            throw new RuntimeException('Only acknowledgments can be completed automatically without review.');
+        if ($verifiedBy === 'Automatic' && !in_array($taskType, self::AUTO_VERIFIABLE_TYPES, true)) {
+            throw new RuntimeException('Only acknowledgments, forms, account setup, and training tasks can be completed automatically.');
         }
         if ($taskType === 'Acknowledgment' && $verifiedBy !== 'Automatic') {
             throw new RuntimeException('Acknowledgment tasks are completed when the candidate submits agreement.');
@@ -774,8 +786,8 @@ class OnboardingTasks
             || !in_array($verifiedBy, ['HR Staff', 'Manager', 'Automatic'], true)) {
             throw new RuntimeException('Complete the required task fields with valid values.');
         }
-        if ($verifiedBy === 'Automatic' && $taskType !== 'Acknowledgment') {
-            throw new RuntimeException('Only acknowledgments can be completed automatically without review.');
+        if ($verifiedBy === 'Automatic' && !in_array($taskType, self::AUTO_VERIFIABLE_TYPES, true)) {
+            throw new RuntimeException('Only acknowledgments, forms, account setup, and training tasks can be completed automatically.');
         }
         if ($taskType === 'Acknowledgment' && $verifiedBy !== 'Automatic') {
             throw new RuntimeException('Acknowledgment tasks are completed when the candidate submits agreement.');
@@ -1145,10 +1157,23 @@ class OnboardingTasks
                 INSERT INTO onboarding_task_submissions (task_id, submitted_by, response_text, file_path, original_filename)
                 VALUES (?, (SELECT user_id FROM users WHERE employee_id = ? LIMIT 1), ?, ?, ?)
             ")->execute([$taskId, $employeeId, $responseText, $filePath, $originalName]);
+            $submissionId = (int) $this->db->lastInsertId();
 
-                $newStatus = $task['verified_by'] === 'Automatic' ? 'completed' : 'submitted';
+            $autoVerified = $task['verified_by'] === 'Automatic';
+            $newStatus = $autoVerified ? 'completed' : 'submitted';
             $this->db->prepare('UPDATE onboarding_tasks SET status = ?, completed_at = ? WHERE task_id = ?')
-                ->execute([$newStatus, $newStatus === 'completed' ? date('Y-m-d H:i:s') : null, $taskId]);
+                ->execute([$newStatus, $autoVerified ? date('Y-m-d H:i:s') : null, $taskId]);
+
+            if ($autoVerified) {
+                // Accept the submission on the spot so it never reaches the review queue.
+                $this->db->prepare("
+                    UPDATE onboarding_task_submissions
+                    SET reviewed_at = NOW(), review_result = 'Approved'
+                    WHERE submission_id = ?
+                ")->execute([$submissionId]);
+                $this->unlockPrerequisiteTasks((int) $task['onboarding_id']);
+            }
+
             $this->refreshProgress((int) $task['onboarding_id']);
             $this->db->commit();
         } catch (\Throwable $e) {

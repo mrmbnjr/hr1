@@ -127,6 +127,8 @@
         applyRoleFilter();
     });
 
+    const autoVerifierTypes = ['Acknowledgment', 'Form / Information', 'Account Setup', 'Training'];
+
     document.querySelectorAll('.task-type-select').forEach(function (typeSelect) {
         const form = typeSelect.closest('form');
         const verifierSelect = form ? form.querySelector('.task-verifier-select') : null;
@@ -137,6 +139,11 @@
         const syncVerifier = function () {
             if (typeSelect.value === 'Acknowledgment') {
                 verifierSelect.value = 'Automatic';
+            } else if (autoVerifierTypes.indexOf(typeSelect.value) !== -1) {
+                // Default these to automatic, but keep a deliberate Manager/HR choice.
+                if (verifierSelect.value === 'HR Staff') {
+                    verifierSelect.value = 'Automatic';
+                }
             } else if (verifierSelect.value === 'Automatic') {
                 verifierSelect.value = 'HR Staff';
             }

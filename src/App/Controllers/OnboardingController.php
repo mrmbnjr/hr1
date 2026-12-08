@@ -113,7 +113,6 @@ class OnboardingController
             }
             $employeeTasks = $tasksModel->getEmployeeTasks($employeeId);
             $taskHistoryById = $tasksModel->getEmployeeTaskHistory($employeeId);
-            $employeeTaskPhases = $tasksModel->getEmployeeTaskPhases($employeeId);
             require BASE_PATH . '/resources/views/onboarding/onboarding-checklist.php';
             return;
         }
