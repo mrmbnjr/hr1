@@ -51,7 +51,7 @@ $onboardingSection = in_array($_GET['section'] ?? '', $validSections, true)
 
             <a href="?page=onboarding&section=tasks" class="<?= $currentPage === 'onboarding' && ($_GET['section'] ?? '') === 'tasks' ? 'active' : '' ?>">
                 <i class="fa-solid fa-list-check"></i>
-                <span>My Onboarding</span>
+                <span>Onboarding Checklist</span>
             </a>
 
             <a href="?page=my-requests" class="<?= $activeClass('my-requests') ?>">

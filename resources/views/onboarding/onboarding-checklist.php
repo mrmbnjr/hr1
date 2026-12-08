@@ -73,7 +73,7 @@ require BASE_PATH . '/resources/views/includes/sidebar.php';
             <header class="tasks-heading employee-welcome-card">
                 <div>
                     <p class="tasks-eyebrow">EMPLOYEE SELF-SERVICE</p>
-                    <h1>My Onboarding Tasks</h1>
+                    <h1>Onboarding Checklist</h1>
                     <p>Complete your assigned steps and check back for updates from HR and your manager.</p>
                     <div class="welcome-next-task">
                         <i class="fa-solid <?= $nextTask ? $taskTypeIcon($nextTask['task_type']) : 'fa-circle-check' ?>" aria-hidden="true"></i>

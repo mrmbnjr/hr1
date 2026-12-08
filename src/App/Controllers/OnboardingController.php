@@ -114,7 +114,7 @@ class OnboardingController
             $employeeTasks = $tasksModel->getEmployeeTasks($employeeId);
             $taskHistoryById = $tasksModel->getEmployeeTaskHistory($employeeId);
             $employeeTaskPhases = $tasksModel->getEmployeeTaskPhases($employeeId);
-            require BASE_PATH . '/resources/views/onboarding/tasks.php';
+            require BASE_PATH . '/resources/views/onboarding/onboarding-checklist.php';
             return;
         }
 
@@ -155,7 +155,7 @@ class OnboardingController
         $templates = $tasksModel->getTemplates();
         $positions = $tasksModel->getPositions();
         $staffUsers = $tasksModel->getAvailableStaff();
-        require BASE_PATH . '/resources/views/onboarding/tasks.php';
+        require BASE_PATH . '/resources/views/onboarding/onboarding-checklist.php';
     }
 
     public function downloadTaskSubmission(): void
