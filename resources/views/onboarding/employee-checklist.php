@@ -26,7 +26,7 @@ $actionLabels = [
 
 // ---------- Group tasks by what the employee can do with them ----------
 $groups = ['todo' => [], 'waiting' => [], 'done' => []];
-$lockedCount = 0;
+$locked = [];
 $events = [];
 
 foreach ($employeeTasks as $task) {
@@ -42,7 +42,7 @@ foreach ($employeeTasks as $task) {
     } elseif ($task['status'] === 'submitted') {
         $groups['waiting'][] = $task;
     } elseif ($task['phase_status'] !== 'in-progress' || !in_array($task['status'], $openStatuses, true)) {
-        $lockedCount++;
+        $locked[] = $task;
     } elseif ($isMine) {
         $groups['todo'][] = $task;
     } else {
@@ -81,13 +81,45 @@ $total = count($employeeTasks);
 $done = count($groups['done']);
 $percent = $total > 0 ? (int) round($done * 100 / $total) : 0;
 $todoCount = count($groups['todo']);
+$allDone = $total > 0 && $done === $total;
 
-if ($total > 0 && $done === $total) {
-    $summary = 'You have finished your onboarding. Welcome to the team!';
-} elseif ($todoCount > 0) {
-    $summary = 'You have ' . $todoCount . ($todoCount === 1 ? ' task' : ' tasks') . ' to do.';
-} else {
-    $summary = 'Nothing for you to do right now. Check back for updates.';
+// The to-do list is already ordered by urgency, so the first row is the next step.
+$nextTask = $groups['todo'][0] ?? null;
+$nextTaskId = $nextTask ? (int) $nextTask['task_id'] : 0;
+$nextTaskIsNew = $nextTask !== null && $nextTask['status'] === 'not-started';
+$nextTaskReturned = $nextTask !== null && $nextTask['status'] === 'needs-revision';
+$nextTaskLate = $nextTask !== null && !empty($nextTask['is_overdue']);
+
+// ---------- Summary figures (all derived from the same task list) ----------
+$lockedCount = count($locked);
+$waitingCount = count($groups['waiting']);
+$overdueCount = count(array_filter($groups['todo'], static fn($t) => !empty($t['is_overdue'])));
+$returnedCount = count(array_filter($groups['todo'], static fn($t) => $t['status'] === 'needs-revision'));
+
+$requiredTasks = array_filter($employeeTasks, static fn($t) => !empty($t['is_required']));
+$requiredDone = count(array_filter($requiredTasks, static fn($t) => in_array($t['status'], $doneStatuses, true)));
+
+// Latest due date among unfinished tasks = target finish date.
+$openDueDates = [];
+foreach ($employeeTasks as $t) {
+    if (!in_array($t['status'], $doneStatuses, true) && !empty($t['due_date'])) {
+        $openDueDates[] = strtotime($t['due_date']);
+    }
+}
+$targetDate = $openDueDates ? date('M j', max($openDueDates)) : null;
+
+// Files the employee has already sent, and links HR attached to open tasks.
+$files = [];
+$resources = [];
+foreach (['todo', 'waiting', 'done'] as $key) {
+    foreach ($groups[$key] as $t) {
+        if (!empty($t['latest_submission_id']) && !empty($t['latest_filename'])) {
+            $files[] = $t;
+        }
+        if ($key !== 'done' && !empty($t['resource_url'])) {
+            $resources[] = $t;
+        }
+    }
 }
 
 $tabs = [
@@ -95,23 +127,82 @@ $tabs = [
     'waiting' => ['With HR', 'fa-hourglass-half', 'Nothing is waiting on HR or your manager.'],
     'done' => ['Done', 'fa-list-check', 'Finished tasks will appear here.'],
 ];
+
+// Open the tab that has something to show instead of an empty checklist.
+$defaultTab = $todoCount > 0 ? 'todo' : (!empty($groups['waiting']) ? 'waiting' : 'done');
 ?>
 
-<header class="ec-hero">
-    <div>
-        <p class="tasks-eyebrow">EMPLOYEE SELF-SERVICE</p>
-        <h1>Onboarding Checklist</h1>
-        <p class="ec-summary"><?= $escape($summary) ?></p>
-    </div>
-    <?php if ($total > 0): ?>
-        <div class="ec-progress">
-            <div><span><?= $done ?> of <?= $total ?> done</span><strong><?= $percent ?>%</strong></div>
-            <div class="task-progress-track" role="progressbar" aria-label="Onboarding progress" aria-valuenow="<?= $percent ?>" aria-valuemin="0" aria-valuemax="100">
-                <span style="width: <?= $percent ?>%"></span>
-            </div>
+<?php if ($total > 0): ?>
+    <section class="ec-overview" aria-label="Onboarding progress">
+        <div class="ec-card ec-focus<?= $nextTaskReturned ? ' is-returned' : ($nextTaskLate ? ' is-late' : '') ?>">
+            <?php if ($allDone): ?>
+                <p class="ec-eyebrow">All done</p>
+                <h2><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Onboarding complete — welcome to the team.</h2>
+            <?php elseif ($nextTask): ?>
+                <p class="ec-eyebrow"><?= $nextTaskReturned ? 'Returned for changes' : 'Your next step' ?></p>
+                <h2><?= $escape($nextTask['title']) ?></h2>
+                <p class="ec-focus-meta">
+                    <span><i class="fa-solid <?= $taskTypeIcon((string) $nextTask['task_type']) ?>" aria-hidden="true"></i> <?= $escape($nextTask['task_type']) ?></span>
+                    <span class="ec-due<?= $nextTaskLate ? ' is-late' : '' ?>"><i class="fa-regular fa-calendar" aria-hidden="true"></i> <?= $escape($dueText($nextTask)) ?></span>
+                </p>
+                <?php if ($nextTaskReturned && !empty($nextTask['latest_remarks'])): ?>
+                    <p class="ec-focus-note"><?= $escape($nextTask['latest_remarks']) ?></p>
+                <?php endif; ?>
+                <div class="ec-focus-actions">
+                    <?php if ($nextTaskIsNew): ?>
+                        <form method="post">
+                            <input type="hidden" name="_token" value="<?= $escape($csrfToken) ?>">
+                            <input type="hidden" name="action" value="start-task">
+                            <input type="hidden" name="tab" value="progress">
+                            <input type="hidden" name="task_id" value="<?= $nextTaskId ?>">
+                            <button class="btn-primary btn-sm" type="submit">Start task</button>
+                        </form>
+                        <button class="btn-outline btn-sm" type="button" data-open-task-dialog="task-detail-<?= $nextTaskId ?>" data-ec-reveal-tab="ec-tab-todo">Details</button>
+                    <?php else: ?>
+                        <button class="btn-primary btn-sm" type="button" data-open-task-dialog="task-detail-<?= $nextTaskId ?>" data-ec-reveal-tab="ec-tab-todo">
+                            <?= $nextTaskReturned ? 'Fix and resubmit' : 'Continue' ?>
+                        </button>
+                    <?php endif; ?>
+                </div>
+            <?php else: ?>
+                <p class="ec-eyebrow">Nothing for you right now</p>
+                <h2><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> Check back for updates.</h2>
+            <?php endif; ?>
         </div>
-    <?php endif; ?>
-</header>
+
+        <div class="ec-card ec-progress">
+            <div class="ec-ring" style="--ec-percent: <?= $percent ?>" role="progressbar" aria-label="Onboarding progress" aria-valuenow="<?= $percent ?>" aria-valuemin="0" aria-valuemax="100">
+                <strong><?= $percent ?>%</strong>
+            </div>
+            <dl>
+                <div><dt>All tasks</dt><dd><?= $done ?> of <?= $total ?></dd></div>
+                <?php if ($requiredTasks): ?>
+                    <div><dt>Required</dt><dd><?= $requiredDone ?> of <?= count($requiredTasks) ?></dd></div>
+                <?php endif; ?>
+                <?php if ($targetDate): ?>
+                    <div><dt>Last due date</dt><dd><?= $targetDate ?></dd></div>
+                <?php endif; ?>
+            </dl>
+        </div>
+    </section>
+
+    <ul class="ec-stats">
+        <?php foreach ([
+            ['To do', $todoCount, 'fa-list-check', $returnedCount > 0 ? $returnedCount . ' returned' : 'Ready for you', ''],
+            ['Overdue', $overdueCount, 'fa-triangle-exclamation', $overdueCount > 0 ? 'Do these first' : "You're on time", $overdueCount > 0 ? 'is-alert' : ''],
+            ['With HR', $waitingCount, 'fa-hourglass-half', 'No action needed', ''],
+            ['Locked', $lockedCount, 'fa-lock', 'Opens later', ''],
+        ] as [$statLabel, $statValue, $statIcon, $statHint, $statClass]): ?>
+            <li class="ec-card ec-stat <?= $statClass ?>">
+                <i class="fa-solid <?= $statIcon ?>" aria-hidden="true"></i>
+                <div>
+                    <p><strong><?= $statValue ?></strong> <?= $statLabel ?></p>
+                    <small><?= $escape($statHint) ?></small>
+                </div>
+            </li>
+        <?php endforeach; ?>
+    </ul>
+<?php endif; ?>
 
 <?php if (!$employeeTasks): ?>
     <section class="task-empty-state">
@@ -120,10 +211,10 @@ $tabs = [
         <p>HR will assign your onboarding tasks. Contact HR if you need help.</p>
     </section>
 <?php else: ?>
-    <div class="ec-layout <?= $events ? 'has-aside' : '' ?>">
+    <div class="ec-layout">
         <section class="ec-card ec-tabs" aria-label="Your tasks">
             <?php foreach ($tabs as $key => [$label]): ?>
-                <input class="ec-tab-input" type="radio" name="ec-tab" id="ec-tab-<?= $key ?>" <?= $key === 'todo' ? 'checked' : '' ?>>
+                <input class="ec-tab-input" type="radio" name="ec-tab" id="ec-tab-<?= $key ?>" <?= $key === $defaultTab ? 'checked' : '' ?>>
             <?php endforeach; ?>
 
             <div class="ec-tab-bar">
@@ -274,32 +365,76 @@ $tabs = [
                 </div>
             <?php endforeach; ?>
 
-            <?php if ($lockedCount > 0): ?>
-                <p class="ec-locked">
-                    <i class="fa-solid fa-lock" aria-hidden="true"></i>
-                    <?= $lockedCount ?> more <?= $lockedCount === 1 ? 'task unlocks' : 'tasks unlock' ?> as earlier tasks are completed.
-                </p>
+            <?php if ($locked): ?>
+                <details class="ec-locked">
+                    <summary>
+                        <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                        Coming up: <?= $lockedCount ?> locked <?= $lockedCount === 1 ? 'task' : 'tasks' ?>
+                    </summary>
+                    <ul>
+                        <?php foreach ($locked as $task): ?>
+                            <li><i class="fa-solid <?= $taskTypeIcon((string) $task['task_type']) ?>" aria-hidden="true"></i><?= $escape($task['title']) ?></li>
+                        <?php endforeach; ?>
+                    </ul>
+                    <p>These open as earlier tasks are completed.</p>
+                </details>
             <?php endif; ?>
         </section>
 
-        <?php if ($events): ?>
-            <aside class="ec-card ec-schedule">
+        <aside class="ec-aside">
+            <section class="ec-card ec-side ec-schedule">
                 <h2>Your schedule</h2>
-                <ul>
-                    <?php foreach ($events as $event):
-                        $time = strtotime($event['schedule_at']);
-                        ?>
-                        <li>
-                            <span class="ec-date"><small><?= date('M', $time) ?></small><strong><?= date('j', $time) ?></strong></span>
-                            <div>
-                                <h3><?= $escape($event['title']) ?></h3>
-                                <p><?= date('g:i A', $time) ?><?php if (!empty($event['location'])): ?> · <?= $escape($event['location']) ?><?php endif; ?></p>
-                                <?php if (!empty($event['facilitator'])): ?><p>With <?= $escape($event['facilitator']) ?></p><?php endif; ?>
-                            </div>
-                        </li>
-                    <?php endforeach; ?>
-                </ul>
-            </aside>
-        <?php endif; ?>
+                <?php if ($events): ?>
+                    <ul>
+                        <?php foreach ($events as $event):
+                            $time = strtotime($event['schedule_at']);
+                            ?>
+                            <li>
+                                <span class="ec-date"><small><?= date('M', $time) ?></small><strong><?= date('j', $time) ?></strong></span>
+                                <div>
+                                    <h3><?= $escape($event['title']) ?></h3>
+                                    <p><?= date('g:i A', $time) ?><?php if (!empty($event['location'])): ?> · <?= $escape($event['location']) ?><?php endif; ?></p>
+                                    <?php if (!empty($event['facilitator'])): ?><p>With <?= $escape($event['facilitator']) ?></p><?php endif; ?>
+                                </div>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php else: ?>
+                    <p class="ec-side-empty">No upcoming sessions.</p>
+                <?php endif; ?>
+            </section>
+
+            <?php if ($resources): ?>
+                <section class="ec-card ec-side">
+                    <h2>Resources</h2>
+                    <ul>
+                        <?php foreach ($resources as $item): ?>
+                            <li><a class="ec-link" href="<?= $escape($item['resource_url']) ?>" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i><span><?= $escape($item['title']) ?></span></a></li>
+                        <?php endforeach; ?>
+                    </ul>
+                </section>
+            <?php endif; ?>
+
+            <?php if ($files): ?>
+                <section class="ec-card ec-side">
+                    <h2>Your submitted files</h2>
+                    <ul>
+                        <?php foreach ($files as $item): ?>
+                            <li><a class="ec-link" href="?page=onboarding-task-file&submission_id=<?= (int) $item['latest_submission_id'] ?>"><i class="fa-solid fa-paperclip" aria-hidden="true"></i><span><?= $escape($item['latest_filename']) ?><small><?= $escape($item['title']) ?></small></span></a></li>
+                        <?php endforeach; ?>
+                    </ul>
+                </section>
+            <?php endif; ?>
+
+            <section class="ec-card ec-side">
+                <h2>How it works</h2>
+                <ol class="ec-steps">
+                    <li><strong>Start</strong> a task and read its instructions.</li>
+                    <li><strong>Submit</strong> your file, answer or acknowledgment.</li>
+                    <li><strong>Review:</strong> some tasks are checked by HR or your manager. Returned ones come back to To do with a remark.</li>
+                </ol>
+                <p class="ec-side-empty">Stuck on something? Contact HR.</p>
+            </section>
+        </aside>
     </div>
 <?php endif; ?>

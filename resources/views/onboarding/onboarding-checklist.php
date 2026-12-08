@@ -4,10 +4,13 @@
 /** @var string $csrfToken */
 /** @var array $taskHistoryById */
 
-$pageTitle = 'Onboarding Tasks';
+$isEmployeeView = ($role ?? '') === 'EMP';
+$pageTitle = $isEmployeeView ? 'Onboarding Checklist' : 'Onboarding Tasks';
 $pageCSS = 'onboarding.css';
 $pageJS = 'onboarding-tasks.js';
-$pageDescription = 'Manage onboarding phases and tasks.';
+$pageDescription = $isEmployeeView
+    ? 'Your onboarding steps and what is left to do.'
+    : 'Manage onboarding phases and tasks.';
 
 $escape = static fn($value): string => htmlspecialchars((string) ($value ?? ''), ENT_QUOTES, 'UTF-8');
 $taskStatusLabels = [

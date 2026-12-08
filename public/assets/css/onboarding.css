@@ -4459,29 +4459,39 @@
    EMPLOYEE ONBOARDING CHECKLIST (.ec-)
 ========================================================= */
 
-.ec-hero {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 18px;
-    margin-bottom: 16px;
-    padding: 22px 24px;
-    border: 1px solid var(--border-gold);
-    border-top: 4px solid var(--brand);
-    border-radius: var(--radius-lg);
-    background: linear-gradient(120deg, var(--surface), var(--surface-inset));
-    box-shadow: var(--shadow-card);
-}
-.ec-hero h1 { margin: 0; color: var(--heading); font-family: var(--font-heading); font-size: clamp(23px, 3vw, 30px); }
-.ec-summary { margin: 5px 0 0; color: var(--text-muted); font-size: 13px; }
-.ec-progress { display: grid; gap: 8px; width: min(280px, 100%); }
-.ec-progress > div:first-child { display: flex; justify-content: space-between; color: var(--text-muted); font-size: 12px; font-weight: 700; }
-.ec-progress strong { color: var(--accent); }
-
-.ec-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
-.ec-layout.has-aside { grid-template-columns: minmax(0, 1fr) 300px; }
 .ec-card { overflow: hidden; border: 1px solid var(--field-readonly-border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-card); }
+
+/* Next step + progress */
+.ec-overview { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; margin-bottom: 12px; }
+.ec-focus { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 8px; padding: 20px 22px; border-left: 5px solid var(--gold); }
+.ec-focus.is-late { border-left-color: var(--danger); }
+.ec-focus.is-returned { border-left-color: var(--warning); }
+.ec-eyebrow { margin: 0; color: var(--gold-strong); font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.ec-focus h2 { margin: 0; overflow-wrap: anywhere; color: var(--heading); font-family: var(--font-heading); font-size: 20px; line-height: 1.3; }
+.ec-focus-meta { display: flex; flex-wrap: wrap; gap: 16px; margin: 0; color: var(--text-muted); font-size: 12.5px; }
+.ec-focus-meta .is-late { color: var(--danger); font-weight: 800; }
+.ec-focus-note { margin: 0; padding: 8px 12px; border-radius: var(--radius-md); background: var(--warning-bg); color: var(--text); font-size: 12.5px; }
+.ec-focus-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.ec-focus-actions form { margin: 0; }
+
+.ec-progress { display: flex; align-items: center; gap: 18px; padding: 18px; }
+.ec-ring { display: grid; flex: 0 0 96px; width: 96px; height: 96px; place-items: center; border-radius: 50%; background: radial-gradient(closest-side, var(--surface) 76%, transparent 78%), conic-gradient(var(--brand) calc(var(--ec-percent) * 1%), var(--surface-muted) 0); }
+.ec-ring strong { color: var(--heading); font-family: var(--font-heading); font-size: 20px; }
+.ec-progress dl { display: grid; flex: 1; gap: 9px; margin: 0; }
+.ec-progress dt { color: var(--text-muted); font-size: 11px; font-weight: 700; }
+.ec-progress dd { margin: 0; color: var(--heading); font-size: 14px; font-weight: 800; }
+
+/* Stat strip */
+.ec-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 16px; padding: 0; list-style: none; }
+.ec-stat { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+.ec-stat > i { display: grid; flex: 0 0 36px; height: 36px; place-items: center; border-radius: var(--radius-md); background: var(--tint-gold); color: var(--accent); }
+.ec-stat p { margin: 0; color: var(--text); font-size: 12.5px; font-weight: 700; }
+.ec-stat p strong { margin-right: 2px; color: var(--heading); font-size: 20px; }
+.ec-stat small { color: var(--text-muted); font-size: 11px; }
+.ec-stat.is-alert { border-color: var(--danger); }
+.ec-stat.is-alert > i, .ec-stat.is-alert p strong { color: var(--danger); }
+
+.ec-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
 
 /* Tabs (CSS only) */
 .ec-tabs { position: relative; }
@@ -4523,27 +4533,46 @@
 
 .ec-empty { display: grid; justify-items: center; gap: 10px; margin: 0; padding: 44px 20px; color: var(--text-muted); font-size: 13px; text-align: center; }
 .ec-empty i { color: var(--gold-strong); font-size: 26px; }
-.ec-locked { display: flex; gap: 8px; margin: 0; padding: 12px 18px; border-top: 1px solid var(--border); background: var(--surface-muted); color: var(--text-muted); font-size: 12px; }
 .ec-instructions { margin: 0; color: var(--text); font-size: 13px; line-height: 1.6; }
 
+/* Locked tasks */
+.ec-locked { border-top: 1px solid var(--border); background: var(--surface-muted); color: var(--text-muted); font-size: 12px; }
+.ec-locked summary { padding: 12px 18px; font-weight: 800; cursor: pointer; }
+.ec-locked summary i { margin-right: 6px; }
+.ec-locked ul { display: grid; gap: 8px; margin: 0; padding: 0 18px; list-style: none; }
+.ec-locked li { display: flex; gap: 10px; align-items: center; }
+.ec-locked p { margin: 10px 0 0; padding: 0 18px 12px; }
+
+/* Side column */
+.ec-aside { display: grid; gap: 16px; min-width: 0; }
+.ec-side { padding: 16px 18px; }
+.ec-side h2 { margin: 0 0 12px; color: var(--heading); font-family: var(--font-heading); font-size: 16px; }
+.ec-side ul { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.ec-side-empty { margin: 0; color: var(--text-muted); font-size: 12px; }
+.ec-link { display: flex; gap: 10px; color: var(--accent); font-size: 12.5px; font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
+.ec-link:hover span { text-decoration: underline; }
+.ec-link i { margin-top: 3px; }
+.ec-link span { min-width: 0; }
+.ec-link small { display: block; color: var(--text-muted); font-size: 11px; font-weight: 600; }
+.ec-steps { display: grid; gap: 8px; margin: 0 0 12px; padding-left: 18px; color: var(--text-muted); font-size: 12px; line-height: 1.5; }
+.ec-steps strong { color: var(--heading); }
+
 /* Schedule */
-.ec-schedule { padding: 16px 18px; }
-.ec-schedule h2 { margin: 0 0 12px; color: var(--heading); font-family: var(--font-heading); font-size: 16px; }
-.ec-schedule ul { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
 .ec-schedule li { display: flex; gap: 12px; }
 .ec-schedule h3 { margin: 0; color: var(--text); font-size: 13px; }
-.ec-schedule p { margin: 2px 0 0; color: var(--text-muted); font-size: 11.5px; }
+.ec-schedule li p { margin: 2px 0 0; color: var(--text-muted); font-size: 11.5px; }
 .ec-date { display: grid; flex: 0 0 46px; align-content: center; justify-items: center; height: 48px; border-radius: var(--radius-md); background: var(--brand); color: var(--gold); }
 .ec-date small { font-size: 10px; font-weight: 800; text-transform: uppercase; }
 .ec-date strong { font-size: 18px; line-height: 1; }
 
 @media (max-width: 1000px) {
-    .ec-layout.has-aside { grid-template-columns: minmax(0, 1fr); }
+    .ec-overview,
+    .ec-layout { grid-template-columns: minmax(0, 1fr); }
+    .ec-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 560px) {
-    .ec-hero { padding: 18px 16px; }
-    .ec-progress { width: 100%; }
+    .ec-stat { gap: 8px; padding: 10px; }
     .ec-tab-bar label { flex: 1; padding: 8px 6px; font-size: 12px; }
     .ec-task { grid-template-columns: 36px minmax(0, 1fr); padding: 13px; }
     .ec-actions { grid-column: 2; }

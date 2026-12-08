@@ -180,6 +180,16 @@
         updateTaskFields();
     });
 
+    // Reveal the matching checklist tab before a dialog opens from outside it.
+    document.querySelectorAll('[data-ec-reveal-tab]').forEach(function (trigger) {
+        trigger.addEventListener('click', function () {
+            const tab = document.getElementById(trigger.dataset.ecRevealTab);
+            if (tab) {
+                tab.checked = true;
+            }
+        });
+    });
+
     const activeDialogTriggers = new WeakMap();
     document.querySelectorAll('[data-open-task-dialog]').forEach(function (trigger) {
         trigger.addEventListener('click', function (event) {
