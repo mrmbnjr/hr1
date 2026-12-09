@@ -114,15 +114,41 @@ project root is the single front controller.
 - Document requests issued by HR, submitted by the employee, then verified or rejected.
 - Backs the employee "Assigned Requests" workflow.
 
-### Teams you need to integrate with
+### Cross-Team Integrations
 
-| Team | Module | What they need from you | What you may need back |
-| --- | --- | --- | --- |
-| **Team 4: Payroll & Benefits** | Payroll, Compensation, HMO/Benefits | Employee ID, position, salary and employment type (from the job offer), start date, government IDs, bank details | Confirmation that payroll and benefits enrollment is set up |
-| **Team 2: Workforce Management** | Time & Attendance, Shift & Schedule, Leave | Employee ID, position and department, start date and employment status | Shift assigned, attendance enrolled, leave balance created |
-| **Team 3: Performance & Development** | Learning/Training, Performance | Employee ID, position and start date | Required training assigned (e.g. food safety), and later the probation evaluation |
-| **Team 8: Facilities & Admin** | Document Management, Contract Management, Records Retention | The approved onboarding documents and the signed contract, for archiving | Archived reference or retention status |
-| **Team 10: Sales (POS, Audit & User Access)** | POS access, User Access | Employee ID, role, department | POS or system access granted (for cashiers, for example) |
+#### What Team 1 gives
+
+The `employees` table is the central employee record used across the integrated HR modules.
+
+| Team | What they need from Team 1 | Tables / fields |
+| --- | --- | --- |
+| **2: Workforce Management** (attendance, shifts, leave) | Active employee status, leave approver, and leave eligibility start date | `employees` (`employee_id`, `employee_number`, `supervisor_id`, `employment_status`, `hire_date`, `regularization_date`, `separation_date`), `positions`, `departments` |
+| **3: Performance & Development** | Employees and evaluators to assess, organization structure, promotion and transfer history, and onboarding completion | `employees`, `positions`, `departments`, `employment_history`, onboarding completion |
+| **4: Payroll & Benefits** | Employee identity, starting pay, employment type, and government identifiers for deductions | `employees`, `employee_profiles`, `employee_government_ids` (SSS, PhilHealth, Pag-IBIG and TIN), `job_offers.offered_salary`, `employees.employment_type`, `employment_history`, `employees.separation_date` |
+| **5: Finance** | Headcount, cost-center information, and payroll disbursement targets | `departments`, `positions`, active-employee counts |
+| **7: Fleet** | Employees with driver roles and valid employee licenses | `employees`, `positions`, `employee_documents` (license category and `expires_on`) |
+| **8: Facilities & Admin** | Employees and departments that may reserve rooms or book visitors | `employees`, `departments` |
+| **6, 9, 10** | User access and audit references for actions and approvals | `users`, `roles`, `employees` |
+
+Teams 2 to 4 are the critical integrations. Team 1 should agree trigger events with these teams early:
+
+- **Hired**
+- **Status Change** (probationary to regular)
+- **Separation**
+
+The `employment_history` table records these lifecycle events, so integrated teams can consume event data instead of continuously polling `employees`.
+
+Team 8 also archives the approved onboarding documents and signed contracts and may return an archived reference or retention status.
+
+#### What Team 1 needs from other teams
+
+| From | Data needed | Purpose |
+| --- | --- | --- |
+| **Team 4: Payroll & Benefits** | Salary grades, pay bands, and benefits enrollment | Populate `job_postings.salary_range` and `job_offers.offered_salary`; display benefits in Employee Self-Service |
+| **Team 4: Payroll & Benefits** | Payslips | Make payslips available in Employee Self-Service |
+| **Team 2: Workforce Management** | Leave balances, attendance summaries, and shift assignments | Display ESS information and assign a shift during onboarding |
+| **Team 3: Performance & Development** | Training requirements, probation evaluation results, and competency requirements | Create onboarding tasks of type Training or Evaluation and support the regularization decision |
+| **Team 5: Finance** | Approved headcount or budget by position | Validate `vacancies` before HR opens a job posting |
 
 ### Employee Self-Service
 
