@@ -11,6 +11,7 @@ if (!isset($_SESSION['user_id'])) {
 }
 
 $profile         = $profile ?? [];
+$emergencyContact = $emergencyContact ?? null;
 $activity        = $activity ?? [];
 $activitySummary = $activitySummary ?? ['total' => 0, 'last_week' => 0, 'pages' => 0, 'last_at' => null];
 
@@ -58,7 +59,7 @@ $middleName = trim((string) ($profile['middle_name'] ?? ''));
 $lastName   = trim((string) ($profile['last_name'] ?? ''));
 
 $fullName = trim(preg_replace('/\s+/', ' ', $firstName . ' ' . $middleName . ' ' . $lastName) ?? '');
-$isLinked = (int) ($profile['applicant_id'] ?? 0) > 0;
+$isLinked = (int) ($profile['employee_id'] ?? 0) > 0;
 $displayName = $isLinked && $fullName !== ''
     ? $fullName
     : ($username !== '' ? $username : 'Your account');
@@ -84,10 +85,14 @@ $accountEmail     = trim((string) ($profile['account_email'] ?? ''));
 $personalEmail    = trim((string) ($profile['personal_email'] ?? ''));
 $phone            = trim((string) ($profile['phone'] ?? ''));
 $address          = trim((string) ($profile['address'] ?? ''));
+$birthDate        = trim((string) ($profile['birth_date'] ?? ''));
+$sex              = trim((string) ($profile['sex'] ?? ''));
+$civilStatus      = trim((string) ($profile['civil_status'] ?? ''));
 $employeeNumber   = trim((string) ($profile['employee_number'] ?? ''));
 $position         = trim((string) ($profile['position_name'] ?? ''));
 $department       = trim((string) ($profile['department_name'] ?? ''));
 $employmentStatus = trim((string) ($profile['employment_status'] ?? ''));
+$employmentType   = trim((string) ($profile['employment_type'] ?? ''));
 $hireDate         = $profile['hire_date'] ?? null;
 $createdAt        = $profile['created_at'] ?? null;
 $verifiedAt       = $profile['email_verified_at'] ?? null;
@@ -288,6 +293,7 @@ $flashType = ($flash['type'] ?? '') === 'success' ? 'success' : 'error';
                     <?php if ($isLinked): ?>
                         <form class="info-form" method="post" action="?page=profile-action" data-editable>
                             <input type="hidden" name="action" value="personal">
+                            <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
 
                             <div class="form-toolbar">
                                 <span class="edit-hint" data-edit-hint>
@@ -318,6 +324,18 @@ $flashType = ($flash['type'] ?? '') === 'success' ? 'success' : 'error';
                                     <input type="text" id="lastName" name="last_name" value="<?= $e($lastName) ?>" maxlength="100" autocomplete="family-name" disabled required>
                                 </div>
                                 <div class="form-group">
+                                    <label for="birthDate">Date of birth</label>
+                                    <input type="date" id="birthDate" name="birth_date" value="<?= $e($birthDate) ?>" max="<?= date('Y-m-d') ?>" disabled>
+                                </div>
+                                <div class="form-group">
+                                    <label for="sex">Sex</label>
+                                    <input type="text" id="sex" name="sex" value="<?= $e($sex) ?>" maxlength="30" disabled>
+                                </div>
+                                <div class="form-group">
+                                    <label for="civilStatus">Civil status</label>
+                                    <input type="text" id="civilStatus" name="civil_status" value="<?= $e($civilStatus) ?>" maxlength="30" disabled>
+                                </div>
+                                <div class="form-group">
                                     <label for="personalEmail">Contact email <span aria-hidden="true">*</span></label>
                                     <input type="email" id="personalEmail" name="personal_email" value="<?= $e($personalEmail) ?>" maxlength="150" autocomplete="email" disabled required>
                                 </div>
@@ -336,6 +354,58 @@ $flashType = ($flash['type'] ?? '') === 'success' ? 'success' : 'error';
                                 <span>These details live on your employee record. Your sign-in email is managed in
                                 <button type="button" class="link-btn" data-jump="account">Account &amp; Security</button>.</span>
                             </p>
+                        </form>
+
+                        <form class="info-form" method="post" action="?page=profile-action" data-editable>
+                            <input type="hidden" name="action" value="emergency_contact">
+                            <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+
+                            <div class="panel-head is-compact">
+                                <div>
+                                    <h2>Primary emergency contact</h2>
+                                    <p>Keep one contact available in case of an emergency. HR can see this information.</p>
+                                </div>
+                            </div>
+
+                            <div class="form-toolbar">
+                                <span class="edit-hint" data-edit-hint>
+                                    <i class="fa-solid fa-lock" aria-hidden="true"></i> Viewing mode — select Edit to make changes.
+                                </span>
+                                <div class="form-buttons">
+                                    <button type="button" class="btn-secondary btn-sm" data-edit-toggle>
+                                        <i class="fa-solid fa-pen" aria-hidden="true"></i> Edit
+                                    </button>
+                                    <button type="button" class="btn-secondary btn-sm" data-cancel hidden>Cancel</button>
+                                    <button type="submit" class="btn-primary btn-sm" data-save hidden>
+                                        <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Save contact
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="field-grid">
+                                <div class="form-group">
+                                    <label for="emergencyContactName">Contact name</label>
+                                    <input type="text" id="emergencyContactName" name="contact_name"
+                                           value="<?= $e($emergencyContact['contact_name'] ?? '') ?>"
+                                           maxlength="150" disabled>
+                                </div>
+                                <div class="form-group">
+                                    <label for="emergencyRelationship">Relationship</label>
+                                    <input type="text" id="emergencyRelationship" name="relationship"
+                                           value="<?= $e($emergencyContact['relationship'] ?? '') ?>"
+                                           maxlength="50" disabled>
+                                </div>
+                                <div class="form-group">
+                                    <label for="emergencyPhone">Phone number</label>
+                                    <input type="tel" id="emergencyPhone" name="emergency_phone"
+                                           value="<?= $e($emergencyContact['phone'] ?? '') ?>"
+                                           maxlength="30" disabled>
+                                </div>
+                            </div>
+
+                            <?php if ($emergencyContact): ?>
+                                <p class="form-note">To remove this contact, clear all three fields and save.</p>
+                            <?php endif; ?>
                         </form>
                     <?php else: ?>
                         <div class="empty-state">
@@ -373,6 +443,10 @@ $flashType = ($flash['type'] ?? '') === 'success' ? 'success' : 'error';
                             <div>
                                 <dt>Employee number</dt>
                                 <dd><?= $e($employeeNumber !== '' ? $employeeNumber : '—') ?></dd>
+                            </div>
+                            <div>
+                                <dt>Employment type</dt>
+                                <dd><?= $e($employmentType !== '' ? $employmentType : '—') ?></dd>
                             </div>
                             <div>
                                 <dt>Employment status</dt>
@@ -422,6 +496,7 @@ $flashType = ($flash['type'] ?? '') === 'success' ? 'success' : 'error';
 
                     <form class="info-form" method="post" action="?page=profile-action" data-editable>
                         <input type="hidden" name="action" value="account">
+                        <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
 
                         <div class="form-toolbar">
                             <span class="edit-hint" data-edit-hint>
@@ -478,6 +553,7 @@ $flashType = ($flash['type'] ?? '') === 'success' ? 'success' : 'error';
 
                     <form class="info-form" method="post" action="?page=profile-action" id="passwordForm">
                         <input type="hidden" name="action" value="password">
+                        <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
 
                         <div class="field-grid">
                             <div class="form-group is-wide">

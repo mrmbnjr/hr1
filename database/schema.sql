@@ -743,11 +743,12 @@ CREATE TABLE employees (
     employee_id INT AUTO_INCREMENT PRIMARY KEY,
 
     application_id INT UNIQUE,
-    applicant_id INT NOT NULL UNIQUE,
+    applicant_id INT NULL UNIQUE,
 
     employee_number VARCHAR(30) UNIQUE,
 
     position_id INT NOT NULL,
+    supervisor_id INT NULL,
 
     hire_date DATE NOT NULL,
 
@@ -757,6 +758,17 @@ CREATE TABLE employees (
         'Contract'
     ) DEFAULT 'Probationary',
 
+    employment_type ENUM(
+        'Full-Time',
+        'Part-Time',
+        'Contract',
+        'Internship'
+    ) NULL,
+
+    regularization_date DATE NULL,
+    separation_date DATE NULL,
+    separation_reason TEXT NULL,
+
     FOREIGN KEY (application_id)
         REFERENCES applications(application_id),
 
@@ -764,8 +776,166 @@ CREATE TABLE employees (
         REFERENCES applicants(applicant_id),
 
     FOREIGN KEY (position_id)
-        REFERENCES positions(position_id)
+        REFERENCES positions(position_id),
+
+    CONSTRAINT fk_employees_supervisor
+        FOREIGN KEY (supervisor_id)
+        REFERENCES employees(employee_id)
+        ON DELETE SET NULL
+        ON UPDATE CASCADE
 );
+
+CREATE TABLE employee_profiles (
+    employee_id INT NOT NULL PRIMARY KEY,
+    first_name VARCHAR(100) NOT NULL,
+    middle_name VARCHAR(100) NULL,
+    last_name VARCHAR(100) NOT NULL,
+    birth_date DATE NULL,
+    sex VARCHAR(30) NULL,
+    civil_status VARCHAR(30) NULL,
+    personal_email VARCHAR(150) NULL,
+    phone VARCHAR(30) NULL,
+    address TEXT NULL,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_employee_profiles_personal_email (personal_email),
+    UNIQUE KEY uq_employee_profiles_phone (phone),
+    CONSTRAINT fk_employee_profiles_employee
+        FOREIGN KEY (employee_id)
+        REFERENCES employees(employee_id)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE employee_emergency_contacts (
+    contact_id INT AUTO_INCREMENT PRIMARY KEY,
+    employee_id INT NOT NULL,
+    contact_name VARCHAR(150) NOT NULL,
+    relationship VARCHAR(50) NOT NULL,
+    phone VARCHAR(30) NOT NULL,
+    is_primary BOOLEAN NOT NULL DEFAULT FALSE,
+    primary_employee_id INT GENERATED ALWAYS AS (
+        IF(is_primary = TRUE, employee_id, NULL)
+    ) STORED,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_emergency_contacts_employee (employee_id),
+    UNIQUE KEY uq_emergency_primary_employee (primary_employee_id),
+    CONSTRAINT fk_emergency_contacts_employee
+        FOREIGN KEY (employee_id)
+        REFERENCES employees(employee_id)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE employee_government_ids (
+    government_id INT AUTO_INCREMENT PRIMARY KEY,
+    employee_id INT NOT NULL,
+    id_type ENUM('SSS','PhilHealth','Pag-IBIG','TIN') NOT NULL,
+    id_number VARBINARY(512) NOT NULL,
+    encryption_version SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_employee_government_id_type (employee_id, id_type),
+    CONSTRAINT fk_government_ids_employee
+        FOREIGN KEY (employee_id)
+        REFERENCES employees(employee_id)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE employee_documents (
+    employee_document_id INT AUTO_INCREMENT PRIMARY KEY,
+    employee_id INT NOT NULL,
+    category ENUM(
+        'Contract',
+        'Credential',
+        'Identification',
+        'Medical',
+        'Memo',
+        'Other'
+    ) NOT NULL,
+    document_name VARCHAR(150) NOT NULL,
+    description TEXT NULL,
+    file_path VARCHAR(500) NOT NULL,
+    expires_on DATE NULL,
+    document_status ENUM('Active','Expired','Archived')
+        NOT NULL DEFAULT 'Active',
+    uploaded_by INT NULL,
+    uploaded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_employee_documents_employee_category (employee_id, category),
+    INDEX idx_employee_documents_expiry (expires_on),
+    CONSTRAINT fk_employee_documents_employee
+        FOREIGN KEY (employee_id)
+        REFERENCES employees(employee_id)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE,
+    CONSTRAINT fk_employee_documents_uploader
+        FOREIGN KEY (uploaded_by)
+        REFERENCES users(user_id)
+        ON DELETE SET NULL
+        ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE employment_history (
+    history_id INT AUTO_INCREMENT PRIMARY KEY,
+    employee_id INT NOT NULL,
+    change_type ENUM(
+        'Hired',
+        'Promotion',
+        'Transfer',
+        'Position Change',
+        'Department Change',
+        'Status Change',
+        'Separation'
+    ) NOT NULL,
+    old_position_id INT NULL,
+    new_position_id INT NULL,
+    old_department_id INT NULL,
+    new_department_id INT NULL,
+    old_status VARCHAR(50) NULL,
+    new_status VARCHAR(50) NULL,
+    old_employment_type VARCHAR(50) NULL,
+    new_employment_type VARCHAR(50) NULL,
+    effective_date DATE NOT NULL,
+    remarks TEXT NULL,
+    recorded_by INT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_employment_history_employee_date (employee_id, effective_date),
+    INDEX idx_employment_history_type (change_type),
+    CONSTRAINT fk_employment_history_employee
+        FOREIGN KEY (employee_id)
+        REFERENCES employees(employee_id)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE,
+    CONSTRAINT fk_employment_history_old_position
+        FOREIGN KEY (old_position_id)
+        REFERENCES positions(position_id)
+        ON DELETE SET NULL
+        ON UPDATE CASCADE,
+    CONSTRAINT fk_employment_history_new_position
+        FOREIGN KEY (new_position_id)
+        REFERENCES positions(position_id)
+        ON DELETE SET NULL
+        ON UPDATE CASCADE,
+    CONSTRAINT fk_employment_history_old_department
+        FOREIGN KEY (old_department_id)
+        REFERENCES departments(department_id)
+        ON DELETE SET NULL
+        ON UPDATE CASCADE,
+    CONSTRAINT fk_employment_history_new_department
+        FOREIGN KEY (new_department_id)
+        REFERENCES departments(department_id)
+        ON DELETE SET NULL
+        ON UPDATE CASCADE,
+    CONSTRAINT fk_employment_history_recorder
+        FOREIGN KEY (recorded_by)
+        REFERENCES users(user_id)
+        ON DELETE SET NULL
+        ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE employee_number_sequence (
     sequence_id TINYINT UNSIGNED PRIMARY KEY,

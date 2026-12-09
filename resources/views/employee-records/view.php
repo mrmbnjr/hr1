@@ -19,6 +19,10 @@ if (!isset($_SESSION['user_id'])) {
 
 $employee = $employee ?? [];
 $activities = $activities ?? [];
+$emergencyContacts = $emergencyContacts ?? [];
+$employeeDocuments = $employeeDocuments ?? [];
+$employmentHistory = $employmentHistory ?? [];
+$canViewPrivateEmployeeDetails = $canViewPrivateEmployeeDetails ?? false;
 
 $activityDeviceLabel = static function (?string $userAgent): string {
     $userAgent = $userAgent ?? '';
@@ -343,7 +347,7 @@ $initial = strtoupper(
                                 </span>
                                 <div>
                                     <span class="overview-stat-label">Documents</span>
-                                    <strong><?= count($documents) ?></strong>
+                                    <strong><?= count($documents) + count($employeeDocuments) ?></strong>
                                     <small>Submitted files</small>
                                 </div>
                             </div>
@@ -425,6 +429,33 @@ $initial = strtoupper(
                                         </strong>
                                     </div>
 
+                                    <?php if ($canViewPrivateEmployeeDetails): ?>
+                                        <div class="record-item">
+                                            <span class="record-label">Phone</span>
+                                            <strong><?= htmlspecialchars($employee['phone'] ?? '—') ?></strong>
+                                        </div>
+
+                                        <div class="record-item">
+                                            <span class="record-label">Address</span>
+                                            <strong><?= htmlspecialchars($employee['address'] ?? '—') ?></strong>
+                                        </div>
+
+                                        <div class="record-item">
+                                            <span class="record-label">Date of birth</span>
+                                            <strong><?= htmlspecialchars($employee['birth_date'] ?? '—') ?></strong>
+                                        </div>
+
+                                        <div class="record-item">
+                                            <span class="record-label">Sex</span>
+                                            <strong><?= htmlspecialchars($employee['sex'] ?? '—') ?></strong>
+                                        </div>
+
+                                        <div class="record-item">
+                                            <span class="record-label">Civil status</span>
+                                            <strong><?= htmlspecialchars($employee['civil_status'] ?? '—') ?></strong>
+                                        </div>
+                                    <?php endif; ?>
+
                                 </div>
 
                             </section>
@@ -484,6 +515,35 @@ $initial = strtoupper(
 
                         </div>
 
+                        <?php if ($canViewPrivateEmployeeDetails): ?>
+                            <section class="record-card">
+                                <div class="record-card-header">
+                                    <div>
+                                        <h2>Emergency Contacts</h2>
+                                        <p>Private contact information for HR and administrators.</p>
+                                    </div>
+                                </div>
+
+                                <?php if ($emergencyContacts): ?>
+                                    <div class="record-grid">
+                                        <?php foreach ($emergencyContacts as $contact): ?>
+                                            <div class="record-item">
+                                                <span class="record-label">
+                                                    <?= htmlspecialchars($contact['is_primary'] ? 'Primary contact' : 'Emergency contact') ?>
+                                                </span>
+                                                <strong><?= htmlspecialchars($contact['contact_name']) ?></strong>
+                                                <span><?= htmlspecialchars($contact['relationship']) ?> · <?= htmlspecialchars($contact['phone']) ?></span>
+                                            </div>
+                                        <?php endforeach; ?>
+                                    </div>
+                                <?php else: ?>
+                                    <div class="empty-state compact">
+                                        <p>No emergency contacts are recorded.</p>
+                                    </div>
+                                <?php endif; ?>
+                            </section>
+                        <?php endif; ?>
+
                         <section class="record-card overview-hiring-context">
 
                             <div class="record-card-header">
@@ -528,6 +588,46 @@ $initial = strtoupper(
                             </div>
 
                         </section>
+
+                        <?php if ($canViewPrivateEmployeeDetails): ?>
+                            <section class="record-card">
+                                <div class="record-card-header">
+                                    <div>
+                                        <h2>Employment History</h2>
+                                        <p>Recorded employment events and organizational changes.</p>
+                                    </div>
+                                </div>
+
+                                <?php if ($employmentHistory): ?>
+                                    <div class="record-grid">
+                                        <?php foreach ($employmentHistory as $history): ?>
+                                            <?php
+                                            $historyDetails = array_filter([
+                                                trim(($history['old_position'] ?? '') . ' → ' . ($history['new_position'] ?? '')),
+                                                trim(($history['old_department'] ?? '') . ' → ' . ($history['new_department'] ?? '')),
+                                                trim(($history['old_status'] ?? '') . ' → ' . ($history['new_status'] ?? '')),
+                                                trim(($history['old_employment_type'] ?? '') . ' → ' . ($history['new_employment_type'] ?? '')),
+                                            ], static fn (string $value): bool => $value !== '→');
+                                            ?>
+                                            <div class="record-item">
+                                                <span class="record-label"><?= htmlspecialchars($history['effective_date']) ?></span>
+                                                <strong><?= htmlspecialchars($history['change_type']) ?></strong>
+                                                <?php if ($historyDetails): ?>
+                                                    <span><?= htmlspecialchars(implode(' · ', $historyDetails)) ?></span>
+                                                <?php endif; ?>
+                                                <?php if (!empty($history['remarks'])): ?>
+                                                    <span><?= htmlspecialchars($history['remarks']) ?></span>
+                                                <?php endif; ?>
+                                            </div>
+                                        <?php endforeach; ?>
+                                    </div>
+                                <?php else: ?>
+                                    <div class="empty-state compact">
+                                        <p>No employment history is recorded.</p>
+                                    </div>
+                                <?php endif; ?>
+                            </section>
+                        <?php endif; ?>
 
                     </section>
 
@@ -652,7 +752,7 @@ $initial = strtoupper(
 
                             </div>
 
-                            <?php if (empty($documents)): ?>
+                            <?php if (empty($documents) && empty($employeeDocuments)): ?>
                                 <div class="empty-state" id="employeeDocumentsEmptyState">
                                     <i class="fa-solid fa-file-circle-check"></i>
 
@@ -692,6 +792,28 @@ $initial = strtoupper(
                                                     <i class="fa-solid fa-download"></i>
                                                     Download
                                                 </a>
+                                            </div>
+                                        </article>
+                                    <?php endforeach; ?>
+
+                                    <?php foreach ($employeeDocuments as $document): ?>
+                                        <article class="employee-document-item">
+                                            <div class="employee-document-icon" aria-hidden="true">
+                                                <i class="fa-solid fa-folder-open"></i>
+                                            </div>
+
+                                            <div class="employee-document-info">
+                                                <strong><?= htmlspecialchars($document['document_name']) ?></strong>
+                                                <span>
+                                                    <?= htmlspecialchars($document['category']) ?>
+                                                    · <?= htmlspecialchars($document['document_status']) ?>
+                                                    <?php if (!empty($document['expires_on'])): ?>
+                                                        · Expires <?= htmlspecialchars($document['expires_on']) ?>
+                                                    <?php endif; ?>
+                                                </span>
+                                                <?php if (!empty($document['description'])): ?>
+                                                    <span><?= htmlspecialchars($document['description']) ?></span>
+                                                <?php endif; ?>
                                             </div>
                                         </article>
                                     <?php endforeach; ?>

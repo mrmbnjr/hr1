@@ -571,6 +571,44 @@ INSERT INTO employees (
 (15, 15, CONCAT('EMP-', YEAR(CURDATE()), '-0009'), 3,  DATE_SUB(CURDATE(), INTERVAL 34 DAY),  'Probationary'),
 (16, 16, CONCAT('EMP-', YEAR(CURDATE()), '-0010'), 6,  DATE_SUB(CURDATE(), INTERVAL 32 DAY),  'Probationary');
 
+UPDATE employees AS e
+INNER JOIN applications AS app
+    ON app.application_id = e.application_id
+INNER JOIN job_postings AS jp
+    ON jp.posting_id = app.posting_id
+SET e.employment_type = jp.employment_type
+WHERE e.employment_type IS NULL;
+
+INSERT INTO employee_profiles
+    (employee_id, first_name, middle_name, last_name, personal_email, phone, address)
+SELECT
+    e.employee_id,
+    a.first_name,
+    a.middle_name,
+    a.last_name,
+    a.email,
+    a.phone,
+    a.address
+FROM employees AS e
+INNER JOIN applicants AS a
+    ON a.applicant_id = e.applicant_id;
+
+INSERT INTO employment_history
+    (employee_id, change_type, new_position_id, new_department_id,
+     new_status, new_employment_type, effective_date, remarks)
+SELECT
+    e.employee_id,
+    'Hired',
+    e.position_id,
+    p.department_id,
+    e.employment_status,
+    e.employment_type,
+    e.hire_date,
+    'Initial employment history baseline.'
+FROM employees AS e
+INNER JOIN positions AS p
+    ON p.position_id = e.position_id;
+
 -- user_id:
 -- 2 = Rafael Mendoza (MGR)
 -- 3 = Maria Santos   (HR)

@@ -10,8 +10,8 @@ use PDO;
  *
  * Design notes
  * ------------
- * - No schema is created or altered here. Every write targets columns that
- *   already exist on `users` and `applicants`.
+ * - Personal details are stored on `employee_profiles`, separate from the
+ *   applicant snapshot created during recruitment.
  * - Reads are intentionally read-only and safe to call on every page load.
  */
 class Profile
@@ -27,7 +27,7 @@ class Profile
      * Everything the profile page needs about one account.
      *
      * Aliases avoid collisions between `users.email` (sign-in address) and
-     * `applicants.email` (contact address).
+     * the contact email stored on an employee profile.
      */
     public function getProfile(int $userId): ?array
     {
@@ -47,19 +47,27 @@ class Profile
                 e.employee_number,
                 e.hire_date,
                 e.employment_status,
+                e.employment_type,
+                e.regularization_date,
+                e.separation_date,
+                e.separation_reason,
                 p.position_name,
                 d.department_name,
                 ap.applicant_id,
-                ap.first_name,
-                ap.middle_name,
-                ap.last_name,
-                ap.email AS personal_email,
-                ap.phone,
-                ap.address
+                COALESCE(ep.first_name, ap.first_name) AS first_name,
+                COALESCE(ep.middle_name, ap.middle_name) AS middle_name,
+                COALESCE(ep.last_name, ap.last_name) AS last_name,
+                COALESCE(ep.personal_email, ap.email) AS personal_email,
+                COALESCE(ep.phone, ap.phone) AS phone,
+                COALESCE(ep.address, ap.address) AS address,
+                ep.birth_date,
+                ep.sex,
+                ep.civil_status
             FROM users u
             INNER JOIN roles r ON r.role_id = u.role_id
             LEFT JOIN employees e ON e.employee_id = u.employee_id
             LEFT JOIN applicants ap ON ap.applicant_id = e.applicant_id
+            LEFT JOIN employee_profiles ep ON ep.employee_id = e.employee_id
             LEFT JOIN positions p ON p.position_id = e.position_id
             LEFT JOIN departments d ON d.department_id = p.department_id
             WHERE u.user_id = :user_id
@@ -72,6 +80,67 @@ class Profile
         $profile = $stmt->fetch(PDO::FETCH_ASSOC);
 
         return $profile ?: null;
+    }
+
+    public function getPrimaryEmergencyContact(int $employeeId): ?array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT contact_id, contact_name, relationship, phone
+             FROM employee_emergency_contacts
+             WHERE employee_id = :employee_id AND is_primary = TRUE
+             LIMIT 1'
+        );
+        $stmt->execute([':employee_id' => $employeeId]);
+        $contact = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $contact ?: null;
+    }
+
+    public function savePrimaryEmergencyContact(int $employeeId, array $data): bool
+    {
+        $contact = $this->getPrimaryEmergencyContact($employeeId);
+
+        if ($contact !== null) {
+            $stmt = $this->db->prepare(
+                'UPDATE employee_emergency_contacts
+                 SET contact_name = :contact_name,
+                     relationship = :relationship,
+                     phone = :phone
+                 WHERE contact_id = :contact_id AND employee_id = :employee_id'
+            );
+
+            return $stmt->execute([
+                ':contact_name' => $data['contact_name'],
+                ':relationship' => $data['relationship'],
+                ':phone' => $data['phone'],
+                ':contact_id' => (int) $contact['contact_id'],
+                ':employee_id' => $employeeId,
+            ]);
+        }
+
+        $stmt = $this->db->prepare(
+            'INSERT INTO employee_emergency_contacts
+                (employee_id, contact_name, relationship, phone, is_primary)
+             VALUES
+                (:employee_id, :contact_name, :relationship, :phone, TRUE)'
+        );
+
+        return $stmt->execute([
+            ':employee_id' => $employeeId,
+            ':contact_name' => $data['contact_name'],
+            ':relationship' => $data['relationship'],
+            ':phone' => $data['phone'],
+        ]);
+    }
+
+    public function deletePrimaryEmergencyContact(int $employeeId): bool
+    {
+        $stmt = $this->db->prepare(
+            'DELETE FROM employee_emergency_contacts
+             WHERE employee_id = :employee_id AND is_primary = TRUE'
+        );
+
+        return $stmt->execute([':employee_id' => $employeeId]);
     }
 
     /**
@@ -136,14 +205,14 @@ class Profile
         return $this->valueTaken('users', 'email', $email, 'user_id', $userId);
     }
 
-    public function personalEmailExists(string $email, int $applicantId): bool
+    public function personalEmailExists(string $email, int $employeeId): bool
     {
-        return $this->valueTaken('applicants', 'email', $email, 'applicant_id', $applicantId);
+        return $this->valueTaken('employee_profiles', 'personal_email', $email, 'employee_id', $employeeId);
     }
 
-    public function phoneExists(string $phone, int $applicantId): bool
+    public function phoneExists(string $phone, int $employeeId): bool
     {
-        return $this->valueTaken('applicants', 'phone', $phone, 'applicant_id', $applicantId);
+        return $this->valueTaken('employee_profiles', 'phone', $phone, 'employee_id', $employeeId);
     }
 
     /**
@@ -168,7 +237,7 @@ class Profile
     }
 
     // -----------------------------------------------------------------
-    // Writes — existing columns only
+    // Writes
     // -----------------------------------------------------------------
 
     /**
@@ -214,29 +283,41 @@ class Profile
     }
 
     /**
-     * Update the personal details stored on the linked applicant record.
+     * Insert or update the employee's personal profile without changing the
+     * recruitment applicant snapshot.
      */
-    public function updatePersonalInfo(int $applicantId, array $data): bool
+    public function updatePersonalInfo(int $employeeId, array $data): bool
     {
         $stmt = $this->db->prepare(
-            'UPDATE applicants
-             SET first_name = :first_name,
-                 middle_name = :middle_name,
-                 last_name = :last_name,
-                 email = :email,
-                 phone = :phone,
-                 address = :address
-             WHERE applicant_id = :applicant_id'
+            'INSERT INTO employee_profiles
+                (employee_id, first_name, middle_name, last_name,
+                 personal_email, phone, address, birth_date, sex, civil_status)
+             VALUES
+                (:employee_id, :first_name, :middle_name, :last_name,
+                 :email, :phone, :address, :birth_date, :sex, :civil_status)
+             ON DUPLICATE KEY UPDATE
+                 first_name = VALUES(first_name),
+                 middle_name = VALUES(middle_name),
+                 last_name = VALUES(last_name),
+                 personal_email = VALUES(personal_email),
+                 phone = VALUES(phone),
+                 address = VALUES(address),
+                 birth_date = VALUES(birth_date),
+                 sex = VALUES(sex),
+                 civil_status = VALUES(civil_status)'
         );
 
         return $stmt->execute([
+            ':employee_id' => $employeeId,
             ':first_name'   => $data['first_name'],
             ':middle_name'  => $data['middle_name'],
             ':last_name'    => $data['last_name'],
             ':email'        => $data['email'],
             ':phone'        => $data['phone'],
             ':address'      => $data['address'],
-            ':applicant_id' => $applicantId,
+            ':birth_date'   => $data['birth_date'],
+            ':sex'          => $data['sex'],
+            ':civil_status' => $data['civil_status'],
         ]);
     }
 }

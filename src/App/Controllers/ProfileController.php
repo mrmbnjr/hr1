@@ -65,6 +65,11 @@ class ProfileController
         Auth::requireLogin();
 
         $userId = (int) Auth::userId();
+        if (empty($_SESSION['profile_csrf_token'])) {
+            $_SESSION['profile_csrf_token'] = bin2hex(random_bytes(32));
+        }
+        $csrfToken = (string) $_SESSION['profile_csrf_token'];
+
         $profile = $this->profile->getProfile($userId);
 
         if ($profile === null) {
@@ -73,6 +78,10 @@ class ProfileController
             return;
         }
 
+        $employeeId = (int) ($profile['employee_id'] ?? 0);
+        $emergencyContact = $employeeId > 0
+            ? $this->profile->getPrimaryEmergencyContact($employeeId)
+            : null;
         $activity = $this->profile->getRecentActivity($userId, 12);
         $activitySummary = $this->profile->getActivitySummary($userId);
 
@@ -86,14 +95,29 @@ class ProfileController
     {
         Auth::requireLogin();
 
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(405);
+            header('Allow: POST');
+            exit('Method not allowed.');
+        }
+
+        $sessionToken = (string) ($_SESSION['profile_csrf_token'] ?? '');
+        $postedToken = (string) ($_POST['csrf_token'] ?? '');
+        if ($sessionToken === '' || !hash_equals($sessionToken, $postedToken)) {
+            $this->flash('error', 'Your session expired. Refresh the page and try again.', self::TAB_PERSONAL);
+            header('Location: ' . url('?page=profile&tab=personal'));
+            exit;
+        }
+
         $userId = (int) Auth::userId();
         $action = (string) ($_POST['action'] ?? '');
 
         try {
             match ($action) {
-                'personal' => $this->updatePersonal($userId),
-                'account'  => $this->updateAccount($userId),
-                'password' => $this->updatePassword($userId),
+                'personal'          => $this->updatePersonal($userId),
+                'emergency_contact' => $this->updateEmergencyContact($userId),
+                'account'           => $this->updateAccount($userId),
+                'password'          => $this->updatePassword($userId),
                 default    => throw new RuntimeException('Unknown profile action.'),
             };
         } catch (PDOException $exception) {
@@ -114,9 +138,9 @@ class ProfileController
     private function updatePersonal(int $userId): void
     {
         $profile = $this->profile->getProfile($userId);
-        $applicantId = (int) ($profile['applicant_id'] ?? 0);
+        $employeeId = (int) ($profile['employee_id'] ?? 0);
 
-        if ($applicantId <= 0) {
+        if ($employeeId <= 0) {
             throw new RuntimeException('This account is not linked to an employee record, so personal details cannot be edited here.');
         }
 
@@ -126,6 +150,9 @@ class ProfileController
         $email      = trim((string) ($_POST['personal_email'] ?? ''));
         $phone      = trim((string) ($_POST['phone'] ?? ''));
         $address    = trim((string) ($_POST['address'] ?? ''));
+        $birthDate  = trim((string) ($_POST['birth_date'] ?? ''));
+        $sex        = trim((string) ($_POST['sex'] ?? ''));
+        $civilStatus = trim((string) ($_POST['civil_status'] ?? ''));
 
         $this->assertName($firstName, 'First name');
         $this->assertName($middleName, 'Middle name', required: false);
@@ -134,31 +161,93 @@ class ProfileController
         if (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 150) {
             throw new RuntimeException('Enter a valid contact email address.');
         }
-        if ($this->profile->personalEmailExists($email, $applicantId)) {
+        if ($this->profile->personalEmailExists($email, $employeeId)) {
             throw new RuntimeException('That contact email is already used by another record.');
         }
 
         if (!preg_match('/^[0-9+()\-\s]{7,20}$/', $phone)) {
             throw new RuntimeException('Enter a valid phone number (7–20 digits, spaces, +, - or parentheses).');
         }
-        if ($this->profile->phoneExists($phone, $applicantId)) {
+        if ($this->profile->phoneExists($phone, $employeeId)) {
             throw new RuntimeException('That phone number is already used by another record.');
         }
 
         if (mb_strlen($address) > 500) {
             throw new RuntimeException('The address is too long (maximum 500 characters).');
         }
+        if ($birthDate !== '') {
+            $parsedBirthDate = \DateTimeImmutable::createFromFormat('!Y-m-d', $birthDate);
+            $dateErrors = \DateTimeImmutable::getLastErrors();
+            if (
+                $parsedBirthDate === false
+                || ($dateErrors !== false && ($dateErrors['warning_count'] > 0 || $dateErrors['error_count'] > 0))
+                || $parsedBirthDate->format('Y-m-d') !== $birthDate
+                || $parsedBirthDate > new \DateTimeImmutable('today')
+            ) {
+                throw new RuntimeException('Enter a valid birth date that is not in the future.');
+            }
+        }
+        if (mb_strlen($sex) > 30 || mb_strlen($civilStatus) > 30) {
+            throw new RuntimeException('Sex and civil status must be no more than 30 characters.');
+        }
 
-        $this->profile->updatePersonalInfo($applicantId, [
+        if (!$this->profile->updatePersonalInfo($employeeId, [
             'first_name'  => $firstName,
             'middle_name' => $middleName !== '' ? $middleName : null,
             'last_name'   => $lastName,
             'email'       => $email,
             'phone'       => $phone,
             'address'     => $address !== '' ? $address : null,
-        ]);
+            'birth_date'  => $birthDate !== '' ? $birthDate : null,
+            'sex'         => $sex !== '' ? $sex : null,
+            'civil_status' => $civilStatus !== '' ? $civilStatus : null,
+        ])) {
+            throw new RuntimeException('The personal information could not be saved.');
+        }
 
         $this->flash('success', 'Personal information updated.', self::TAB_PERSONAL);
+    }
+
+    private function updateEmergencyContact(int $userId): void
+    {
+        $profile = $this->profile->getProfile($userId);
+        $employeeId = (int) ($profile['employee_id'] ?? 0);
+
+        if ($employeeId <= 0) {
+            throw new RuntimeException('This account is not linked to an employee record.');
+        }
+
+        $contactName = trim((string) ($_POST['contact_name'] ?? ''));
+        $relationship = trim((string) ($_POST['relationship'] ?? ''));
+        $phone = trim((string) ($_POST['emergency_phone'] ?? ''));
+
+        if ($contactName === '' && $relationship === '' && $phone === '') {
+            if (!$this->profile->deletePrimaryEmergencyContact($employeeId)) {
+                throw new RuntimeException('The emergency contact could not be removed.');
+            }
+            $this->flash('success', 'Emergency contact removed.', self::TAB_PERSONAL);
+            return;
+        }
+
+        if ($contactName === '' || mb_strlen($contactName) > 150) {
+            throw new RuntimeException('Enter an emergency contact name of no more than 150 characters.');
+        }
+        if ($relationship === '' || mb_strlen($relationship) > 50) {
+            throw new RuntimeException('Enter the relationship in no more than 50 characters.');
+        }
+        if (!preg_match('/^[0-9+()\-\s]{7,30}$/', $phone)) {
+            throw new RuntimeException('Enter a valid emergency contact phone number.');
+        }
+
+        if (!$this->profile->savePrimaryEmergencyContact($employeeId, [
+            'contact_name' => $contactName,
+            'relationship' => $relationship,
+            'phone' => $phone,
+        ])) {
+            throw new RuntimeException('The emergency contact could not be saved.');
+        }
+
+        $this->flash('success', 'Emergency contact updated.', self::TAB_PERSONAL);
     }
 
     private function updateAccount(int $userId): void
@@ -244,7 +333,7 @@ class ProfileController
     private function tabForAction(string $action): string
     {
         return match ($action) {
-            'personal' => self::TAB_PERSONAL,
+            'personal', 'emergency_contact' => self::TAB_PERSONAL,
             'account', 'password' => self::TAB_ACCOUNT,
             default => self::TAB_PERSONAL,
         };

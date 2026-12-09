@@ -46,7 +46,7 @@ class UserManagementController
         }
 
         $profile = (new Profile())->getProfile((int) $userId);
-        if ($profile === null || empty($profile['applicant_id'])) {
+        if ($profile === null || empty($profile['employee_id'])) {
             $this->flash('error', 'This user is not linked to an employee profile.');
             header('Location: ' . url('?page=user-management'));
             exit;
@@ -63,6 +63,9 @@ class UserManagementController
             'email' => $profile['personal_email'] ?? '',
             'phone' => $profile['phone'] ?? '',
             'address' => $profile['address'] ?? '',
+            'birth_date' => $profile['birth_date'] ?? '',
+            'sex' => $profile['sex'] ?? '',
+            'civil_status' => $profile['civil_status'] ?? '',
             // Editable account details.
             'username' => $profile['username'] ?? '',
             'account_email' => $profile['account_email'] ?? '',
@@ -106,11 +109,11 @@ class UserManagementController
         try {
             $profiles = new Profile();
             $profile = $profiles->getProfile((int) $userId);
-            if ($profile === null || empty($profile['applicant_id'])) {
+            if ($profile === null || empty($profile['employee_id'])) {
                 $this->jsonResponse(404, ['success' => false, 'message' => 'This user is not linked to an employee profile.']);
             }
 
-            $applicantId = (int) $profile['applicant_id'];
+            $employeeId = (int) $profile['employee_id'];
 
             /* ---------- Personal details ---------- */
             $firstName = trim((string) ($_POST['first_name'] ?? ''));
@@ -118,6 +121,9 @@ class UserManagementController
             $email = trim((string) ($_POST['email'] ?? ''));
             $phone = trim((string) ($_POST['phone'] ?? ''));
             $address = trim((string) ($_POST['address'] ?? ''));
+            $birthDate = trim((string) ($_POST['birth_date'] ?? ''));
+            $sex = trim((string) ($_POST['sex'] ?? ''));
+            $civilStatus = trim((string) ($_POST['civil_status'] ?? ''));
 
             if ($firstName === '' || mb_strlen($firstName) > 100) {
                 $this->jsonResponse(422, ['success' => false, 'message' => 'Enter a first name of no more than 100 characters.', 'errors' => ['first_name' => 'Enter a valid first name.']]);
@@ -134,10 +140,25 @@ class UserManagementController
             if (mb_strlen($address) > 500) {
                 $this->jsonResponse(422, ['success' => false, 'message' => 'The address is too long (maximum 500 characters).']);
             }
-            if ($profiles->personalEmailExists($email, $applicantId)) {
+            if ($birthDate !== '') {
+                $parsedBirthDate = \DateTimeImmutable::createFromFormat('!Y-m-d', $birthDate);
+                $dateErrors = \DateTimeImmutable::getLastErrors();
+                if (
+                    $parsedBirthDate === false
+                    || ($dateErrors !== false && ($dateErrors['warning_count'] > 0 || $dateErrors['error_count'] > 0))
+                    || $parsedBirthDate->format('Y-m-d') !== $birthDate
+                    || $parsedBirthDate > new \DateTimeImmutable('today')
+                ) {
+                    $this->jsonResponse(422, ['success' => false, 'message' => 'Enter a valid birth date that is not in the future.', 'errors' => ['birth_date' => 'Enter a valid birth date.']]);
+                }
+            }
+            if (mb_strlen($sex) > 30 || mb_strlen($civilStatus) > 30) {
+                $this->jsonResponse(422, ['success' => false, 'message' => 'Sex and civil status must be no more than 30 characters.']);
+            }
+            if ($profiles->personalEmailExists($email, $employeeId)) {
                 $this->jsonResponse(422, ['success' => false, 'message' => 'That contact email is already used by another record.', 'errors' => ['email' => 'That email is already in use.']]);
             }
-            if ($profiles->phoneExists($phone, $applicantId)) {
+            if ($profiles->phoneExists($phone, $employeeId)) {
                 $this->jsonResponse(422, ['success' => false, 'message' => 'That phone number is already used by another record.', 'errors' => ['phone' => 'That phone number is already in use.']]);
             }
 
@@ -221,13 +242,16 @@ class UserManagementController
                 throw new RuntimeException('The password reset could not be completed.');
             }
 
-            if (!$profiles->updatePersonalInfo($applicantId, [
+            if (!$profiles->updatePersonalInfo($employeeId, [
                 'first_name' => $firstName,
                 'middle_name' => $profile['middle_name'] ?? null,
                 'last_name' => $lastName,
                 'email' => $email,
                 'phone' => $phone,
                 'address' => $address !== '' ? $address : null,
+                'birth_date' => $birthDate !== '' ? $birthDate : null,
+                'sex' => $sex !== '' ? $sex : null,
+                'civil_status' => $civilStatus !== '' ? $civilStatus : null,
             ])) {
                 throw new RuntimeException('The profile update did not complete.');
             }

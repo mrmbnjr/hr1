@@ -16,6 +16,7 @@ class EmployeeRecords
             e.employee_id,
             e.employee_number,
             e.application_id,
+            COALESCE(e.applicant_id, app.applicant_id) AS applicant_id,
             e.position_id,
             e.hire_date,
             e.employment_status,
@@ -25,21 +26,31 @@ class EmployeeRecords
             app.application_status,
             app.applied_at,
 
-            ap.applicant_id,
+            CASE
+                WHEN CHAR_LENGTH(TRIM(CONCAT(
+                    COALESCE(ep.first_name, ap.first_name, ''),
+                    ' ',
+                    COALESCE(ep.last_name, ap.last_name, '')
+                ))) = 0 THEN NULL
+                ELSE TRIM(CONCAT(
+                    COALESCE(ep.first_name, ap.first_name, ''),
+                    ' ',
+                    COALESCE(ep.last_name, ap.last_name, '')
+                ))
+            END AS fullname,
 
-            CONCAT(
-                COALESCE(ap.first_name, ''),
-                ' ',
-                COALESCE(ap.last_name, '')
-            ) AS fullname,
-
-            ap.email,
+            COALESCE(ep.personal_email, ap.email) AS email,
+            COALESCE(ep.phone, ap.phone) AS phone,
+            COALESCE(ep.address, ap.address) AS address,
+            ep.birth_date,
+            ep.sex,
+            ep.civil_status,
 
             d.department_name,
 
             p.position_name AS job_title,
 
-            jp.employment_type,
+            COALESCE(e.employment_type, jo.employment_type, jp.employment_type) AS employment_type,
             jp.title AS posting_title
 
         FROM employees e
@@ -48,10 +59,16 @@ class EmployeeRecords
             ON e.application_id = app.application_id
 
         LEFT JOIN applicants ap
-            ON app.applicant_id = ap.applicant_id
+            ON ap.applicant_id = COALESCE(e.applicant_id, app.applicant_id)
 
         LEFT JOIN job_postings jp
             ON app.posting_id = jp.posting_id
+
+        LEFT JOIN job_offers jo
+            ON jo.application_id = e.application_id
+
+        LEFT JOIN employee_profiles ep
+            ON ep.employee_id = e.employee_id
 
         LEFT JOIN positions p
             ON e.position_id = p.position_id
@@ -77,6 +94,68 @@ class EmployeeRecords
     {
         $stmt = $this->db->prepare(self::SELECT_EMPLOYEE . ' ORDER BY e.hire_date DESC');
         $stmt->execute();
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function getEmployeeEmergencyContacts(int $employeeId): array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT contact_name, relationship, phone, is_primary
+             FROM employee_emergency_contacts
+             WHERE employee_id = :employee_id
+             ORDER BY is_primary DESC, contact_id ASC'
+        );
+        $stmt->execute([':employee_id' => $employeeId]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function getEmployeeDocuments(int $employeeId): array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT document_name, category, description, expires_on,
+                    document_status, uploaded_at
+             FROM employee_documents
+             WHERE employee_id = :employee_id
+             ORDER BY uploaded_at DESC, employee_document_id DESC'
+        );
+        $stmt->execute([':employee_id' => $employeeId]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function getEmploymentHistory(int $employeeId): array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT
+                h.change_type,
+                h.old_status,
+                h.new_status,
+                h.old_employment_type,
+                h.new_employment_type,
+                h.effective_date,
+                h.remarks,
+                old_position.position_name AS old_position,
+                new_position.position_name AS new_position,
+                old_department.department_name AS old_department,
+                new_department.department_name AS new_department,
+                u.username AS recorded_by
+             FROM employment_history h
+             LEFT JOIN positions old_position
+                ON old_position.position_id = h.old_position_id
+             LEFT JOIN positions new_position
+                ON new_position.position_id = h.new_position_id
+             LEFT JOIN departments old_department
+                ON old_department.department_id = h.old_department_id
+             LEFT JOIN departments new_department
+                ON new_department.department_id = h.new_department_id
+             LEFT JOIN users u
+                ON u.user_id = h.recorded_by
+             WHERE h.employee_id = :employee_id
+             ORDER BY h.effective_date DESC, h.history_id DESC'
+        );
+        $stmt->execute([':employee_id' => $employeeId]);
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }

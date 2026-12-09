@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Models\EmployeeRecords;
+use App\Services\Auth;
 
 class EmployeeRecordsController
 {
@@ -52,6 +53,16 @@ class EmployeeRecordsController
         $employee = $this->employeeRecords->getEmployeeById($employeeId);
         $activities = $employee
             ? $this->employeeRecords->getEmployeeActivity((int) $employeeId)
+            : [];
+        $canViewPrivateEmployeeDetails = Auth::hasAnyRole(['ADMIN', 'HR']);
+        $emergencyContacts = $employee && $canViewPrivateEmployeeDetails
+            ? $this->employeeRecords->getEmployeeEmergencyContacts((int) $employeeId)
+            : [];
+        $employeeDocuments = $employee && $canViewPrivateEmployeeDetails
+            ? $this->employeeRecords->getEmployeeDocuments((int) $employeeId)
+            : [];
+        $employmentHistory = $employee && $canViewPrivateEmployeeDetails
+            ? $this->employeeRecords->getEmploymentHistory((int) $employeeId)
             : [];
 
         // Load employee record view

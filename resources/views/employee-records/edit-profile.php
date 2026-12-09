@@ -32,6 +32,9 @@ $badgeId = trim((string) ($user['badge_id'] ?? ''));
 $email   = trim((string) ($user['email'] ?? ''));
 $phone   = trim((string) ($user['phone'] ?? ''));
 $address = trim((string) ($user['address'] ?? ''));
+$birthDate = trim((string) ($user['birth_date'] ?? ''));
+$sex = trim((string) ($user['sex'] ?? ''));
+$civilStatus = trim((string) ($user['civil_status'] ?? ''));
 
 /* ---------- Editable account values ---------- */
 $username      = trim((string) ($user['username'] ?? ''));
@@ -195,6 +198,34 @@ $dash = static fn (string $value): string => $value !== '' ? $value : '—';
                             <i class="fa-solid fa-phone" aria-hidden="true"></i>
                             <input type="tel" id="phone" name="phone" value="<?= e($phone) ?>"
                                    maxlength="30" inputmode="tel" autocomplete="off" required aria-required="true">
+                        </div>
+                        <small class="ue-error" role="alert"></small>
+                    </div>
+
+                    <div class="ue-field">
+                        <label for="birth_date">Date of birth</label>
+                        <div class="ue-input">
+                            <i class="fa-solid fa-calendar" aria-hidden="true"></i>
+                            <input type="date" id="birth_date" name="birth_date" value="<?= e($birthDate) ?>"
+                                   max="<?= date('Y-m-d') ?>">
+                        </div>
+                        <small class="ue-error" role="alert"></small>
+                    </div>
+
+                    <div class="ue-field">
+                        <label for="sex">Sex</label>
+                        <div class="ue-input">
+                            <i class="fa-solid fa-user" aria-hidden="true"></i>
+                            <input type="text" id="sex" name="sex" value="<?= e($sex) ?>" maxlength="30">
+                        </div>
+                        <small class="ue-error" role="alert"></small>
+                    </div>
+
+                    <div class="ue-field">
+                        <label for="civil_status">Civil status</label>
+                        <div class="ue-input">
+                            <i class="fa-solid fa-heart" aria-hidden="true"></i>
+                            <input type="text" id="civil_status" name="civil_status" value="<?= e($civilStatus) ?>" maxlength="30">
                         </div>
                         <small class="ue-error" role="alert"></small>
                     </div>
