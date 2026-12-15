@@ -140,6 +140,36 @@ The `employment_history` table records these lifecycle events, so integrated tea
 
 Team 8 also archives the approved onboarding documents and signed contracts and may return an archived reference or retention status.
 
+#### Outbound employment-events API
+
+HR1 exposes the read-only lifecycle feed at `GET /api/v1/employment-events`. It returns
+the `Hired`, `Status Change`, and `Separation` records from `employment_history`, together
+with the current employee, position, department, and supervisor identifiers needed by
+downstream HR subsystems. It does not expose salary, government IDs, employee contact
+details, or history remarks, and it has no write operation.
+
+Configure a unique, high-entropy `HR1_INTEGRATION_API_KEY` in HR1's server-side `.env`.
+Generate a 256-bit key with `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"`, then
+add the result as `HR1_INTEGRATION_API_KEY=<generated-value>`.
+Send it only in the `Authorization: Bearer <key>` header; query-string credentials are
+not accepted. Keep the key out of source control and logs, share it only with the
+authorized subsystem, and use HTTPS (already enforced by the root `.htaccess` outside
+localhost). For example:
+
+```http
+GET /api/v1/employment-events?after_id=0&limit=50 HTTP/1.1
+Host: hr1.ramyum.store
+Accept: application/json
+Authorization: Bearer <HR1_INTEGRATION_API_KEY>
+```
+
+The JSON response includes `data` and a `meta.next_after_id` cursor. Store that cursor
+and send it as `after_id` on the next poll; continue while `meta.has_more` is true.
+`limit` defaults to 50 and may be from 1 through 100. Start at `after_id=0` to consume
+the available event history. Responses contain event IDs, event type and effective
+date, an employee's current employment snapshot, and old/new status, employment type,
+position, and department values where recorded.
+
 #### What Team 1 needs from other teams
 
 | From | Data needed | Purpose |
@@ -417,6 +447,7 @@ Docker/Compose/host take precedence over the local file.
 | `APP_URL` | *(empty)* | Absolute base URL, used where a full URL is required (e.g. email links). |
 | `APP_TIMEZONE` | `Asia/Manila` | PHP timezone. |
 | `APP_BASE_PATH` | *(auto)* | URL prefix when served from a subfolder (e.g. `/hr1`). Leave empty to auto-detect. |
+| `HR1_INTEGRATION_API_KEY` | *(not set)* | Bearer key for the outbound employment-events API; generate a unique high-entropy value and keep it secret. |
 
 ### Database
 

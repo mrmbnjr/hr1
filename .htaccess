@@ -12,22 +12,31 @@ ServerSignature Off
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
-    # 1. Force HTTPS (skipped on localhost; also safe behind Hostinger's proxy/CDN)
+    # Never redirect a bearer-token API request from HTTP to HTTPS.
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+    RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:[0-9]+)?$ [NC]
+    RewriteRule ^api/v1/employment-events/?$ - [F,L,NC]
+
+    # 1. Force HTTPS for other requests (skipped on localhost; proxy-aware)
     RewriteCond %{HTTPS} !=on
     RewriteCond %{HTTP:X-Forwarded-Proto} !=https
     RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:[0-9]+)?$ [NC]
     RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
-    # 2. Private application folders — never served directly
+    # 2. Outbound integration API route
+    RewriteRule ^api/v1/employment-events/?$ index.php?page=api-v1-employment-events [QSA,E=HTTP_AUTHORIZATION:%{HTTP:Authorization},L]
+
+    # 3. Private application folders — never served directly
     RewriteRule ^(src|resources|vendor|storage|database|tests|\.git)(/|$) - [F,L]
 
-    # 3. Dotfiles (.env, .gitignore, .user.ini ...) except /.well-known/ (SSL validation)
+    # 4. Dotfiles (.env, .gitignore, .user.ini ...) except /.well-known/ (SSL validation)
     RewriteRule (^|/)\.(?!well-known(/|$)) - [F,L]
 
-    # 4. Only index.php may execute directly
+    # 5. Only index.php may execute directly
     RewriteRule ^(?!index\.php$).+\.(php|phtml|phar|php[0-9])$ - [F,L]
 
-    # 5. Non-web files (SQL dumps, docs, lock/config files, logs)
+    # 6. Non-web files (SQL dumps, docs, lock/config files, logs)
     RewriteRule \.(sql|md|lock|json|log|ini|sh|bak|dist|ya?ml)$ - [NC,F,L]
 </IfModule>
 

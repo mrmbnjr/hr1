@@ -13,6 +13,7 @@ use App\Controllers\EmployeeRequestsController;
 use App\Controllers\AssignedRequestsController;
 use App\Controllers\UserManagementController;
 use App\Controllers\ProfileController;
+use App\Controllers\IntegrationApiController;
 use App\Services\ActivityLogger;
 
 /*
@@ -29,7 +30,7 @@ require BASE_PATH . '/src/bootstrap.php';
 
 $page = $_GET['page'] ?? 'home';
 
-if (isset($_SESSION['user_id']) && $page !== 'login') {
+if (isset($_SESSION['user_id']) && $page !== 'login' && $page !== 'api-v1-employment-events') {
     $activityAction = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST'
         ? 'Submitted ' . $page . ' action'
         : 'Opened ' . $page . ' page';
@@ -45,6 +46,12 @@ if (isset($_SESSION['user_id']) && $page !== 'login') {
 */
 
 switch ($page) {
+
+    case 'api-v1-employment-events':
+
+        (new IntegrationApiController())->employmentEvents();
+
+        break;
 
     case 'home':
 
