@@ -9,13 +9,13 @@
 | actually comes here for:
 |
 |   1. Where do my requests stand?                     -> status tiles
-|   2. What has HR asked me to do?                    -> assigned requests
+|   2. What are my onboarding tasks?                  -> onboarding checklist
 |   3. What happened to the ones I already sent?      -> recent requests
 |   4. What is my record / how does it break down?    -> side summary
 |   5. Let me file a new one.                         -> request launcher
 |
 | The controller supplies $employee, the status counts, $recentRequests and
-| the assigned-request counts. Everything below is presentation only.
+| onboarding-task counts. Everything below is presentation only.
 |
 */
 
@@ -37,8 +37,8 @@ $approvedRequests  = (int) ($approvedRequests ?? 0);
 $rejectedRequests  = (int) ($rejectedRequests ?? 0);
 $completedRequests = (int) ($completedRequests ?? 0);
 
-$recentAssignedRequests = $recentAssignedRequests ?? [];
-$totalAssigned          = (int) ($totalAssigned ?? 0);
+$recentAssignedTasks = $recentAssignedTasks ?? [];
+$totalAssignedTasks  = (int) ($totalAssignedTasks ?? 0);
 $assignedPending        = (int) ($assignedPending ?? 0);
 $assignedInProgress     = (int) ($assignedInProgress ?? 0);
 $assignedCompleted      = (int) ($assignedCompleted ?? 0);
@@ -152,7 +152,7 @@ $assignedStatusMeta = [
     'Completed'      => ['label' => 'Completed',      'tone' => 'done',     'icon' => 'fa-circle-check'],
 ];
 
-$hasMoreAssigned = $totalAssigned > count($recentAssignedRequests);
+$hasMoreAssigned = $totalAssignedTasks > count($recentAssignedTasks);
 
 /*
 |--------------------------------------------------------------------------
@@ -281,20 +281,20 @@ $hasMoreRequests = $totalRequests > count($recentRequests);
             <div class="emp-main">
 
                 <!-- =============================================
-                     ASSIGNED REQUESTS
+                     ONBOARDING TASKS
                 ============================================== -->
                 <section class="emp-card" aria-labelledby="assignedTitle">
                     <header class="emp-card-head">
                         <div>
-                            <h2 id="assignedTitle">Assigned to you</h2>
-                            <p>Requests HR or Admin assigned to you.</p>
+                            <h2 id="assignedTitle">Onboarding tasks</h2>
+                            <p>Tasks assigned to you as part of onboarding.</p>
                         </div>
-                        <a class="emp-link" href="?page=assigned-requests">
+                        <a class="emp-link" href="?page=onboarding&amp;section=tasks">
                             View all <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
                         </a>
                     </header>
 
-                    <?php if ($totalAssigned > 0): ?>
+                    <?php if ($totalAssignedTasks > 0): ?>
 
                         <ul class="emp-assigned-stats">
                             <li class="is-pending">
@@ -316,11 +316,11 @@ $hasMoreRequests = $totalRequests > count($recentRequests);
                         </ul>
 
                         <ul class="emp-rows">
-                            <?php foreach ($recentAssignedRequests as $assigned): ?>
+                            <?php foreach ($recentAssignedTasks as $assigned): ?>
                                 <?php
                                 $assignedStatus = (string) ($assigned['status'] ?? 'Pending Action');
                                 $assignedMeta   = $assignedStatusMeta[$assignedStatus] ?? $assignedStatusMeta['Pending Action'];
-                                $assignedType   = (string) ($assigned['request_type'] ?? 'Submit Required Document');
+                                $assignedType   = (string) ($assigned['task_type'] ?? 'Task');
                                 $assignedIcon   = $assignedTypes[$assignedType] ?? 'fa-circle-question';
                                 $assignedLabel  = trim((string) ($assigned['title'] ?? '')) !== ''
                                     ? (string) $assigned['title']
@@ -357,16 +357,16 @@ $hasMoreRequests = $totalRequests > count($recentRequests);
                                     </span>
 
                                     <a class="emp-row-hit"
-                                       href="?page=assigned-requests"
-                                       aria-label="Open assigned requests"></a>
+                                       href="?page=onboarding&amp;section=tasks"
+                                       aria-label="Open onboarding tasks"></a>
                                 </li>
                             <?php endforeach; ?>
                         </ul>
 
                         <?php if ($hasMoreAssigned): ?>
                             <footer class="emp-card-foot">
-                                <a class="emp-link" href="?page=assigned-requests">
-                                    See all <?= $totalAssigned ?> assigned requests
+                                <a class="emp-link" href="?page=onboarding&amp;section=tasks">
+                                    See all <?= $totalAssignedTasks ?> onboarding tasks
                                     <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
                                 </a>
                             </footer>
@@ -376,7 +376,7 @@ $hasMoreRequests = $totalRequests > count($recentRequests);
 
                         <div class="emp-empty is-compact">
                             <i class="fa-solid fa-clipboard-check" aria-hidden="true"></i>
-                            <p>Nothing has been assigned to you. When HR asks you for something, it will appear here.</p>
+                            <p>You have no onboarding tasks assigned to you.</p>
                         </div>
 
                     <?php endif; ?>

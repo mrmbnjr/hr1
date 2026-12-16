@@ -470,17 +470,18 @@ class Dashboard
                 d.department_name,
                 o.onboarding_status,
                 o.completed_at,
-                COALESCE(documents.total, 0) AS document_total,
-                COALESCE(documents.approved, 0) AS document_approved,
-                COALESCE(documents.pending, 0) AS pending_documents,
+                COALESCE(task_progress.total, 0) AS task_total,
+                COALESCE(task_progress.completed, 0) AS task_completed,
+                COALESCE(task_progress.pending, 0) AS pending_tasks,
                 (
-                    SELECT od.document_name
-                    FROM onboarding_documents od
-                    WHERE od.onboarding_id = o.onboarding_id
-                    AND od.status IN ('Requested', 'Submitted')
-                    ORDER BY od.document_id ASC
+                    SELECT task.title
+                    FROM onboarding_tasks task
+                    WHERE task.onboarding_id = o.onboarding_id
+                        AND task.is_removed = FALSE
+                        AND task.status NOT IN ('completed', 'waived', 'locked')
+                    ORDER BY task.due_date IS NULL, task.due_date, task.task_id
                     LIMIT 1
-                ) AS current_document
+                ) AS current_task
 
             FROM employees e
 
@@ -503,12 +504,13 @@ class Dashboard
                 SELECT
                     onboarding_id,
                     COUNT(*) AS total,
-                    SUM(status = 'Approved') AS approved,
-                    SUM(status IN ('Requested', 'Submitted')) AS pending
-                FROM onboarding_documents
+                    SUM(status IN ('completed', 'waived')) AS completed,
+                    SUM(status NOT IN ('completed', 'waived', 'locked')) AS pending
+                FROM onboarding_tasks
+                WHERE is_removed = FALSE
                 GROUP BY onboarding_id
-            ) documents
-                ON o.onboarding_id = documents.onboarding_id
+            ) task_progress
+                ON o.onboarding_id = task_progress.onboarding_id
 
             ORDER BY e.hire_date DESC, e.employee_id DESC
 
@@ -532,16 +534,12 @@ class Dashboard
         foreach ($employees as &$employee) {
             if ($employee['onboarding_status'] === 'Completed') {
                 $employee['progress'] = 100;
-            } elseif ((int) $employee['document_total'] > 0) {
-                $completedSteps = 3;
-
-                if ((int) $employee['document_approved'] === (int) $employee['document_total']) {
-                    $completedSteps++;
-                }
-
-                $employee['progress'] = (int) round(($completedSteps / 5) * 100);
+            } elseif ((int) $employee['task_total'] > 0) {
+                $employee['progress'] = (int) round(
+                    (int) $employee['task_completed'] / (int) $employee['task_total'] * 100
+                );
             } else {
-                $employee['progress'] = 40;
+                $employee['progress'] = 0;
             }
         }
 

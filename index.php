@@ -14,6 +14,7 @@ use App\Controllers\AssignedRequestsController;
 use App\Controllers\UserManagementController;
 use App\Controllers\ProfileController;
 use App\Controllers\IntegrationApiController;
+use App\Controllers\SsoController;
 use App\Services\ActivityLogger;
 
 /*
@@ -50,6 +51,24 @@ switch ($page) {
     case 'api-v1-employment-events':
 
         (new IntegrationApiController())->employmentEvents();
+
+        break;
+
+    case 'sso-authorize':
+
+        (new SsoController())->authorize();
+
+        break;
+
+    case 'sso-token':
+
+        (new SsoController())->exchangeCode();
+
+        break;
+
+    case 'sso-logout':
+
+        (new SsoController())->logout();
 
         break;
 
@@ -504,36 +523,6 @@ switch ($page) {
 
         break;
 
-    case 'onboarding-request-document':
-
-        (new OnboardingController())->requestDocument();
-
-        break;
-
-    case 'onboarding-update-document':
-
-        (new OnboardingController())->updateDocument();
-
-        break;
-
-    case 'onboarding-delete-document':
-
-        (new OnboardingController())->deleteDocument();
-
-        break;
-
-    case 'onboarding-verify-document':
-
-        (new OnboardingController())->verifyDocument();
-
-        break;
-
-    case 'onboarding-reject-document':
-
-        (new OnboardingController())->rejectDocument();
-
-        break;
-
     case 'onboarding-complete':
 
         (new OnboardingController())->completeOnboarding();
@@ -616,6 +605,12 @@ switch ($page) {
     case 'view':
 
         (new EmployeeRecordsController())->view();
+
+        break;
+
+    case 'employee-employment-update':
+
+        (new EmployeeRecordsController())->updateEmploymentLifecycle();
 
         break;
 
@@ -746,16 +741,10 @@ switch ($page) {
 
     /*
     |--------------------------------------------------------------------------
-    | EMPLOYEE — ASSIGNED REQUESTS
+    | LEGACY ASSIGNED-REQUEST URLS
     |--------------------------------------------------------------------------
     |
-    | Requests / required actions created by HR or Admin and assigned to
-    | the signed-in employee. Distinct from My Requests above.
-    |
-    | Backed by HR's onboarding document requests, so HR creates, verifies
-    | and rejects them from the existing Onboarding module — there is no
-    | separate HR page for this feature.
-    |
+    | Keep old bookmarks working by redirecting them to the task checklist.
     */
 
     case 'assigned-requests':

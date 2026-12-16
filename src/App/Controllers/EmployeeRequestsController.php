@@ -4,7 +4,6 @@ namespace App\Controllers;
 
 use App\Models\EmployeeRequests;
 use App\Models\PasswordResetRequest;
-use App\Services\AssignedDocumentService;
 use App\Services\Auth;
 
 class EmployeeRequestsController
@@ -13,9 +12,6 @@ class EmployeeRequestsController
 
     private PasswordResetRequest $passwordResetRequest;
 
-    private AssignedDocumentService $documents;
-
-
     public function __construct()
     {
         $this->employeeRequests =
@@ -23,9 +19,6 @@ class EmployeeRequestsController
 
         $this->passwordResetRequest =
             new PasswordResetRequest();
-
-        $this->documents =
-            new AssignedDocumentService();
     }
 
 
@@ -77,50 +70,6 @@ class EmployeeRequestsController
             $passwordResetPendingCount =
                 $this->passwordResetRequest->getPendingCount();
         }
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | Onboarding document requests (files requested by HR / Admin)
-        |--------------------------------------------------------------------------
-        |
-        | Every file HR or Administration requested during onboarding is shown
-        | in the same queue, so submitted documents land in HR's review list
-        | instead of only living inside the Onboarding module.
-        |
-        | has_file tells the view whether the submitted file is actually on
-        | disk, so it never renders a dead download link.
-        |
-        */
-
-        $documentRequests =
-            $this->employeeRequests
-                ->getOnboardingDocumentRequests();
-
-        foreach ($documentRequests as &$document) {
-
-            $storedName = trim(
-                (string) ($document['file_path'] ?? '')
-            );
-
-            $document['has_file'] =
-                $storedName !== ''
-                && $this->documents->resolve($storedName) !== null;
-        }
-
-        unset($document);
-
-
-        /*
-         * Managers may review the queue but only HR and Admin may verify or
-         * reject a submitted document.
-         */
-
-        $canManageDocuments =
-            Auth::hasAnyRole([
-                'ADMIN',
-                'HR'
-            ]);
 
 
         require BASE_PATH . '/resources/views/employee-requests/index.php';

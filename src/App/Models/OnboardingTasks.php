@@ -1212,7 +1212,7 @@ class OnboardingTasks
         $stmt = $this->db->prepare("
             SELECT s.*, u.username
             FROM onboarding_task_submissions s
-            INNER JOIN users u ON u.user_id = s.submitted_by
+            LEFT JOIN users u ON u.user_id = s.submitted_by
             WHERE s.task_id = ?
             ORDER BY s.submitted_at DESC
             LIMIT 1

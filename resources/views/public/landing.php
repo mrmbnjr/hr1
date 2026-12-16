@@ -65,7 +65,7 @@ $journey = [
     ['fa-comments',        'Interview',   'If selected to continue, meet with the hiring team.'],
     ['fa-shield-halved',   'Verification','HR checks the required credentials and details.'],
     ['fa-handshake',       'Offer',       'Review your offer and confirm your response.'],
-    ['fa-seedling',        'Onboarding',  'Complete your new-hire requirements and document requests.'],
+    ['fa-seedling',        'Onboarding',  'Complete your phased new-hire onboarding tasks.'],
 ];
 
 $portalServices = [

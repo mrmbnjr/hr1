@@ -190,29 +190,6 @@
                         }
 
 
-                        /*
-                         * Onboarding documents are accepted when approved.
-                         */
-
-                        if (kind === "document") {
-
-                            counts.documents++;
-
-
-                            if (status === "Approved") {
-                                counts.approved++;
-                            } else if (status === "Rejected") {
-                                counts.rejected++;
-                            } else {
-                                counts.pending++;
-                            }
-
-
-                            return;
-
-                        }
-
-
                         if (status === "Approved") {
                             counts.approved++;
                         } else if (status === "Completed") {
@@ -1068,37 +1045,6 @@
                     editable: function (status) {
                         return status === "Pending";
                     }
-                },
-
-                document: {
-                    eyebrow: "Onboarding Document Request",
-                    title: "Document Details",
-                    partyHeading: "Employee Information",
-                    partyLabels: [
-                        "Employee",
-                        "Employee Number",
-                        "Department"
-                    ],
-                    requestTypeLabel: "Document",
-                    dateLabel: "Date Requested",
-                    detailsHeading: "Instructions",
-                    showSubject: false,
-                    showSubmission: true,
-                    showCategory: true,
-                    showDue: true,
-                    showPriority: true,
-                    showAssignedBy: true,
-                    showHandledBy: false,
-                    showRemarks: true,
-                    options: function (status, data) {
-                        if (status === "Submitted" && data.canReview) {
-                            return ["Approved", "Rejected"];
-                        }
-                        return [];
-                    },
-                    editable: function (status, data) {
-                        return this.options(status, data).length > 0;
-                    }
                 }
 
             };
@@ -1117,46 +1063,8 @@
             let selectedStatus = "Pending";
 
 
-            // ==================================================
-            // PARSE DOCUMENT PAYLOAD (JSON blob on the row)
-            // ==================================================
-
-            function parseDocumentPayload(row) {
-
-                if (!row) {
-                    return {};
-                }
-
-
-                try {
-
-                    return JSON.parse(
-                        row.dataset.document || "{}"
-                    );
-
-                } catch (error) {
-
-                    console.error(
-                        "Invalid document payload:",
-                        error
-                    );
-
-                    return {};
-
-                }
-
-            }
-
-
-            function requestData(row, kind) {
-
-                if (kind === "document") {
-                    return parseDocumentPayload(row);
-                }
-
-
+            function requestData(row) {
                 return Object.assign({}, row.dataset);
-
             }
 
 
@@ -1485,81 +1393,6 @@
                 applyKindConfig(kind);
 
 
-                if (kind === "document") {
-
-                    setText(employeeName, data.employeeName);
-                    setText(employeeNumber, data.employeeNumber);
-                    setText(department, data.department);
-
-                    setText(requestType, data.title);
-                    setText(requestCategory, data.type);
-                    setText(requestDate, data.assignedAt);
-                    setText(
-                        requestDue,
-                        data.hasDue ? data.dueDate : "No due date"
-                    );
-                    setText(requestPriority, data.priority);
-                    setText(requestAssignedBy, data.assignedBy);
-
-                    setText(requestDescription, data.instruction);
-
-
-                    if (submissionText) {
-
-                        const hasText =
-                            !!(data.responseText &&
-                                data.responseText.trim());
-
-                        submissionText.hidden = !hasText;
-
-                        submissionText.textContent =
-                            hasText ? data.responseText : "";
-
-                    }
-
-
-                    if (submissionFile) {
-
-                        const hasFile =
-                            !!(data.hasFile && data.fileUrl);
-
-                        submissionFile.hidden = !hasFile;
-
-                        if (hasFile) {
-                            submissionFile.href = data.fileUrl;
-                        }
-
-                    }
-
-
-                    if (submissionFileName) {
-                        submissionFileName.textContent =
-                            data.fileName || "document";
-                    }
-
-
-                    if (submissionFileSize) {
-                        submissionFileSize.textContent =
-                            data.fileSize || "";
-                    }
-
-
-                    if (submissionAt) {
-
-                        submissionAt.textContent =
-                            (data.submittedAt &&
-                                data.submittedAt !== "—")
-                                ? "Submitted " + data.submittedAt
-                                : "";
-
-                    }
-
-
-                    return;
-
-                }
-
-
                 if (kind === "reset") {
 
                     setText(employeeName, data.name);
@@ -1599,7 +1432,7 @@
                     REQUEST_KINDS[kind] || REQUEST_KINDS.employee;
 
 
-                const data = requestData(row, kind);
+                const data = requestData(row);
 
 
                 const originalStatus =
@@ -1610,10 +1443,7 @@
 
                 currentRequestKind = kind;
 
-                currentRequestId =
-                    kind === "document"
-                        ? data.id
-                        : (row.dataset.id || null);
+                currentRequestId = row.dataset.id || null;
 
 
                 selectedStatus = originalStatus;
@@ -1939,29 +1769,6 @@
 
             }
 
-            function updateDocumentRow(row, status, remarks) {
-
-                const data = parseDocumentPayload(row);
-
-
-                data.status = status;
-
-                data.statusLabel = status;
-
-                data.statusClass = getStatusClass(status);
-
-                data.canReview = false;
-
-                if (remarks) {
-                    data.reviewRemarks = remarks;
-                }
-
-
-                row.dataset.document = JSON.stringify(data);
-
-            }
-
-
             // ==================================================
             // SAVE (dispatch per kind)
             // ==================================================
@@ -2070,57 +1877,7 @@
                 }
 
 
-                /*
-                 * Onboarding document — the chosen status maps to the
-                 * matching Onboarding endpoint.
-                 */
-
-                const endpoint =
-                    selectedStatus === "Approved"
-                        ? "?page=onboarding-verify-document"
-                        : "?page=onboarding-reject-document";
-
-
-                const formData = new FormData();
-
-                formData.append("document_id", currentRequestId);
-
-                formData.append("remarks", hrRemarks);
-
-
-                const response = await fetch(
-                    endpoint,
-                    {
-                        method: "POST",
-                        body: formData,
-                        credentials: "same-origin"
-                    }
-                );
-
-
-                const result = await response.json();
-
-
-                if (!response.ok || !result.success) {
-
-                    throw new Error(
-                        result.message ||
-                        "Failed to update the document."
-                    );
-
-                }
-
-
-                setRowStatus(currentRequestRow, selectedStatus);
-
-                updateDocumentRow(
-                    currentRequestRow,
-                    selectedStatus,
-                    hrRemarks
-                );
-
-
-                return selectedStatus;
+                throw new Error("Unsupported request type.");
 
             }
 

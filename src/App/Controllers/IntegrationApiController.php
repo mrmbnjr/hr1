@@ -69,6 +69,9 @@ class IntegrationApiController
                 'employee' => [
                     'employee_id' => (int) $row['employee_id'],
                     'employee_number' => $row['employee_number'],
+                    'first_name' => $row['first_name'],
+                    'last_name' => $row['last_name'],
+                    'central_branch_id' => $row['central_branch_id'],
                     'supervisor_id' => $row['supervisor_id'] === null ? null : (int) $row['supervisor_id'],
                     'hire_date' => $row['hire_date'],
                     'employment_status' => $row['employment_status'],

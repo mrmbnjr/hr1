@@ -1103,16 +1103,18 @@ class HumanCapital
 
                 (
                     SELECT COUNT(*)
-                    FROM onboarding_documents od
-                    WHERE od.onboarding_id = o.onboarding_id
-                ) AS docs_total,
+                    FROM onboarding_tasks task
+                    WHERE task.onboarding_id = o.onboarding_id
+                      AND task.is_removed = FALSE
+                ) AS tasks_total,
 
                 (
                     SELECT COUNT(*)
-                    FROM onboarding_documents od
-                    WHERE od.onboarding_id = o.onboarding_id
-                      AND od.status = 'Approved'
-                ) AS docs_accepted
+                    FROM onboarding_tasks task
+                    WHERE task.onboarding_id = o.onboarding_id
+                      AND task.is_removed = FALSE
+                      AND task.status IN ('completed', 'waived')
+                ) AS tasks_completed
 
             " . self::ONBOARDING_FROM . "
 
@@ -1778,16 +1780,18 @@ class HumanCapital
 
                 (
                     SELECT COUNT(*)
-                    FROM onboarding_documents od
-                    WHERE od.onboarding_id = o.onboarding_id
-                ) AS docs_total,
+                    FROM onboarding_tasks task
+                    WHERE task.onboarding_id = o.onboarding_id
+                      AND task.is_removed = FALSE
+                ) AS tasks_total,
 
                 (
                     SELECT COUNT(*)
-                    FROM onboarding_documents od
-                    WHERE od.onboarding_id = o.onboarding_id
-                      AND od.status = 'Approved'
-                ) AS docs_accepted
+                    FROM onboarding_tasks task
+                    WHERE task.onboarding_id = o.onboarding_id
+                      AND task.is_removed = FALSE
+                      AND task.status IN ('completed', 'waived')
+                ) AS tasks_completed
 
             " . self::ONBOARDING_FROM . "
 

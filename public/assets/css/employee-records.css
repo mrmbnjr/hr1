@@ -1012,3 +1012,52 @@
         padding: 13px 16px;
     }
 }
+
+
+/* ==========================================================
+   EMPLOYMENT LIFECYCLE FORM
+========================================================== */
+
+.employee-record-page > .alert {
+    margin-bottom: 18px;
+}
+
+.employment-lifecycle-form {
+    display: grid;
+    gap: 16px;
+    margin-top: 16px;
+}
+
+.employment-lifecycle-form .field-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 20px;
+}
+
+.employment-lifecycle-form .form-group {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+    align-content: start;
+}
+
+.employment-lifecycle-form .form-group.is-wide {
+    grid-column: 1 / -1;
+}
+
+.employment-lifecycle-form .form-group label {
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.employment-lifecycle-form .form-actions-end {
+    display: flex;
+    justify-content: flex-end;
+}
+
+@media (max-width: 700px) {
+    .employment-lifecycle-form .field-grid {
+        grid-template-columns: 1fr;
+    }
+}

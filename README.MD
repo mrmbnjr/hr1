@@ -110,9 +110,9 @@ project root is the single front controller.
 
 - Position-based onboarding templates copied to each new hire at hire confirmation.
 - HR manages template phases and task details; task changes on an existing hire are separate from the template.
+- Onboarding tasks are the single workflow for uploads, responses, due dates, and review.
 - Task submissions support review, revision remarks, waivers, due dates, prerequisites, and early phase unlocks.
-- Document requests issued by HR, submitted by the employee, then verified or rejected.
-- Backs the employee "Assigned Requests" workflow.
+- Existing document requests and submissions are migrated into onboarding tasks; their uploaded files remain available from task submissions.
 
 ### Cross-Team Integrations
 
@@ -137,6 +137,20 @@ Teams 2 to 4 are the critical integrations. Team 1 should agree trigger events w
 - **Separation**
 
 The `employment_history` table records these lifecycle events, so integrated teams can consume event data instead of continuously polling `employees`.
+
+HR1 writes these events from its own workflows:
+
+- **Hired** — inserted in the same transaction that creates the employee when HR
+  confirms a hire from an accepted offer. The accepted offer's employment type is
+  also stored on `employees.employment_type`.
+- **Status Change** — recorded by HR/Admin from the employee record (Employee
+  Records → employee → Employment tab). It updates `employees.employment_status`
+  and writes the history row atomically. Changing an employee to `Regular` also
+  sets `regularization_date` when it is still empty.
+- **Separation** — recorded from the same form with a required reason. It sets
+  `employees.separation_date` and `separation_reason` and writes a `Separation`
+  history row with `new_status = Separated`. A separated record accepts no
+  further lifecycle changes.
 
 Team 8 also archives the approved onboarding documents and signed contracts and may return an archived reference or retention status.
 
@@ -184,7 +198,7 @@ position, and department values where recorded.
 
 - Employee dashboard.
 - My Requests (create, track, update).
-- Assigned Requests (submit documents/actions requested by HR).
+- Onboarding Checklist (complete and review task submissions).
 - Profile management and password change.
 
 ### Human Capital
@@ -286,7 +300,7 @@ authenticated roles (stored as `role_code`) are:
 | `ADMIN` | System Administrator | Everything, plus User Management, Human Capital, System Settings |
 | `MGR` | Manager | Dashboard, Recruitment, Applicants, Interviews, Hiring Decisions, Statistics |
 | `HR` | HR Staff | Dashboard, Recruitment, Applicants, Interviews, Onboarding, Employee Requests |
-| `EMP` | Employee | Dashboard, My Requests, Assigned Requests, Profile |
+| `EMP` | Employee | Dashboard, My Requests, Onboarding Checklist, Profile |
 
 `ADMIN` always bypasses role checks (full access). Guarding is enforced in controllers via
 `Auth::requireRole([...])` and `Auth::requireLogin()`.
@@ -304,10 +318,10 @@ authenticated roles (stored as `role_code`) are:
 | Dashboard | `dashboard`, `dashboard-growth` |
 | Applicants | `applicants`, `review`, `download-resume`, `download-academic-document`, `evaluate-resume`, `evaluate-academic-document`, `scheduleInterview`, `hire-applicant`, `reject-applicant` |
 | Recruitment | `recruitment`, `create`, `store`, `edit`, `update`, `close`, `delete`, `statistics` |
-| Onboarding | `onboarding`, `onboarding-view`, `onboarding-request-document`, `onboarding-update-document`, `onboarding-delete-document`, `onboarding-verify-document`, `onboarding-reject-document` |
+| Onboarding | `onboarding`, `onboarding-view`, `onboarding-task-file`, `onboarding-complete` |
 | Human Capital | `human-capital`, `department-statistics`, `position-statistics`, `save-department`, `delete-department`, `create-position`, `save-position`, `delete-position`, `get-department` |
 | Employees | `employee-records`, `view`, `employee-requests`, `employee-requests-update`, `password-reset-request-update` |
-| Self-service | `my-requests`, `my-requests-create`, `my-requests-update`, `assigned-requests`, `assigned-requests-submit`, `assigned-requests-download` |
+| Self-service | `my-requests`, `my-requests-create`, `my-requests-update`, `onboarding&section=tasks` |
 | Admin | `user-management`, `edit-user-profile`, `user-management-profile-update`, `user-management-action` |
 | Account | `profile`, `profile-action`, `change-password` |
 
@@ -543,7 +557,7 @@ managers may participate in interview and final-selection decisions.
 
 - Dashboard with growth data.
 - Create and track requests under `?page=my-requests`.
-- Respond to HR document requests under `?page=assigned-requests`.
+- Complete assigned onboarding actions under `?page=onboarding&section=tasks`.
 - Manage profile and password under `?page=profile` / `?page=change-password`.
 
 ---
@@ -590,7 +604,7 @@ hr1/                          # Subdomain document root
 │
 ├── resources/views/          # PHP templates (blocked from the browser)
 │   ├── auth/ public/ dashboard/ applicants/ recruitment/ onboarding/
-│   ├── human-capital/ employee-records/ employee-requests/ assigned-requests/
+│   ├── human-capital/ employee-records/ employee-requests/
 │   ├── user-management/ profile/ reset-password/ misc/
 │   └── includes/             # header, footer, navbar, sidebar, scripts
 │
@@ -599,7 +613,7 @@ hr1/                          # Subdomain document root
 ├── storage/                  # Private files (blocked from the browser)
 │   ├── uploads/
 │   │   ├── applications/     # Resumes + academic documents
-│   │   ├── assigned-requests/
+│   │   ├── assigned-requests/  # Existing uploads retained for migrated tasks
 │   │   └── pending/          # Staged uploads before submission
 │   ├── logs/php-error.log
 │   └── retention.last-run
@@ -622,10 +636,14 @@ hr1/                          # Subdomain document root
 `departments`, `positions`, `job_postings`, `applicants`, `applications`,
 `application_validations`, `ai_screening`, `interviews`, `interview_evaluations`,
 `hiring_requirements`, `job_offers`, `application_timeline`, `onboarding`,
-`onboarding_documents`, `onboarding_phases`, `onboarding_templates`,
+`onboarding_activity`, `onboarding_templates`,
 `onboarding_template_phases`, `onboarding_template_tasks`, `onboarding_task_phases`,
 `onboarding_tasks`, `onboarding_task_submissions`, `employees`, `employee_number_sequence`,
 `activity_logs`, `employee_requests`, `academic_document_evaluations`.
+
+For existing databases, apply `database/migrations/20261216_unify_onboarding_documents_into_tasks.sql`
+after the earlier onboarding task migrations. It moves legacy requests, submissions, and activity links
+to the task workflow, then removes `onboarding_documents`.
 
 ### Demo accounts (`seed.sql`)
 
@@ -639,8 +657,7 @@ All seeded accounts share the password **`admin123`**.
 | `juan.delacruz` | `EMP` | Employee |
 | `sofia.cabrera` | `EMP` | Must change password on first login |
 
-The seed is self-contained (it also fills the onboarding "assigned requests" columns) and
-generates synthetic candidates so the demo has data to rank.
+The seed is self-contained and generates synthetic candidates so the demo has data to rank.
 
 ### Migrations
 

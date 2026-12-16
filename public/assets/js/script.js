@@ -89,11 +89,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const pageDescriptions = {
         dashboard: "View your HR overview and quick insights",
         "my-requests": "Submit and track your employee requests",
-        "assigned-requests": "Review requests assigned to you",
         profile: "Manage your personal and account details",
         recruitment: "Create and manage job postings",
         applicants: "Review and manage job applicants",
-        onboarding: "Track candidate onboarding progress",
+        onboarding: "Manage phased onboarding tasks and candidate progress",
         "human-capital": "Manage departments and company positions",
         "employee-records": "View and manage employee information",
         "employee-requests": "Manage employee service requests",

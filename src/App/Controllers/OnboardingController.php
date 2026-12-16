@@ -75,9 +75,8 @@ class OnboardingController
     |--------------------------------------------------------------------------
     | ONBOARDING REQUESTS
     |--------------------------------------------------------------------------
-    | The document requests are managed on the employee onboarding detail
-    | page. This alias keeps the dedicated request URL working without
-    | duplicating that page.
+    | This alias keeps the dedicated onboarding URL working without
+    | duplicating the employee detail page.
     */
 
     public function onboardingRequests()
@@ -184,14 +183,24 @@ class OnboardingController
             exit('Access denied.');
         }
 
-        $storageRoot = realpath(BASE_PATH . '/storage/uploads/onboarding-tasks');
+        $allowedStorageRoots = [
+            realpath(BASE_PATH . '/storage/uploads/onboarding-tasks'),
+            realpath(BASE_PATH . '/storage/uploads/assigned-requests'),
+        ];
         $file = realpath(BASE_PATH . '/' . (string) $submission['file_path']);
-        if (
-            $storageRoot === false
-            || $file === false
-            || strpos(strtolower($file), strtolower($storageRoot . DIRECTORY_SEPARATOR)) !== 0
-            || !is_file($file)
-        ) {
+        $isAllowedStorageFile = false;
+        if ($file !== false && is_file($file)) {
+            foreach ($allowedStorageRoots as $storageRoot) {
+                if (
+                    $storageRoot !== false
+                    && strpos(strtolower($file), strtolower($storageRoot . DIRECTORY_SEPARATOR)) === 0
+                ) {
+                    $isAllowedStorageFile = true;
+                    break;
+                }
+            }
+        }
+        if (!$isAllowedStorageFile) {
             http_response_code(404);
             exit('Submission file not found.');
         }
@@ -563,21 +572,6 @@ class OnboardingController
         $onboardingId = (int) $employee['onboarding_id'];
 
 
-        /*
-         * Get requested/submitted/accepted documents.
-         */
-        $documents = $model->getDocuments(
-            $onboardingId
-        );
-
-
-        /*
-         * Get document statistics.
-         */
-        $documentProgress = $model->getDocumentProgress(
-            $onboardingId
-        );
-
         $taskModel = new OnboardingTasks();
         $onboardingTasks = $taskModel->getOnboardingTasks($onboardingId);
         $onboardingTaskPhases = $taskModel->getPhases($onboardingId);
@@ -595,10 +589,7 @@ class OnboardingController
 
         $activities = $model->getActivity($onboardingId);
 
-        $canCompleteOnboarding =
-            $documentProgress['total'] > 0
-            && $documentProgress['approved'] === $documentProgress['total']
-            && $taskModel->areRequiredTasksComplete($onboardingId);
+        $canCompleteOnboarding = $taskModel->areRequiredTasksComplete($onboardingId);
 
         $canManageOnboarding = Auth::hasAnyRole(['ADMIN', 'HR']);
         $showApplicationSummary = $canManageOnboarding;
@@ -621,416 +612,6 @@ class OnboardingController
         require BASE_PATH . '/resources/views/onboarding/onboarding-view.php';
     }
 
-
-    /*
-    |--------------------------------------------------------------------------
-    | REQUEST DOCUMENT
-    |--------------------------------------------------------------------------
-    */
-
-    public function requestDocument()
-    {
-        if (!isset($_SESSION['user_id'])) {
-
-            header("Location: " . url("?page=login"));
-            exit;
-        }
-
-        $onboardingId = filter_input(
-            INPUT_POST,
-            'onboarding_id',
-            FILTER_VALIDATE_INT
-        );
-
-        $documentName = trim(
-            $_POST['document_name'] ?? ''
-        );
-
-        $description = trim(
-            $_POST['description'] ?? ''
-        );
-
-        /*
-        |--------------------------------------------------------------------------
-        | Optional scheduling / categorisation
-        |--------------------------------------------------------------------------
-        |
-        | These feed the employee Assigned Requests page. Every one of them
-        | is optional, so the existing "document name + instructions" flow
-        | still works exactly as before.
-        |
-        */
-
-        $requestType = trim(
-            $_POST['request_type'] ?? ''
-        );
-
-        $actionType = trim(
-            $_POST['action_type'] ?? ''
-        );
-
-        $priority = trim(
-            $_POST['priority'] ?? ''
-        );
-
-        $dueDate = trim(
-            $_POST['due_date'] ?? ''
-        );
-
-        if (!$onboardingId) {
-
-            die('Invalid onboarding record.');
-        }
-
-        if ($documentName === '') {
-
-            die('Please enter a document name.');
-        }
-
-        if (mb_strlen($documentName) > 150) {
-
-            die('Document name must not exceed 150 characters.');
-        }
-
-        if (
-            $requestType !== ''
-            && !array_key_exists(
-                $requestType,
-                Onboarding::REQUEST_TYPES
-            )
-        ) {
-
-            die('Please select a valid request type.');
-        }
-
-        if (!in_array($actionType, Onboarding::ACTION_TYPES, true)) {
-
-            $actionType = 'document';
-        }
-
-        if (!in_array($priority, Onboarding::PRIORITIES, true)) {
-
-            $priority = 'Normal';
-        }
-
-        if ($dueDate !== '') {
-
-            $parsedDate = \DateTime::createFromFormat(
-                'Y-m-d',
-                $dueDate
-            );
-
-            if (
-                $parsedDate === false
-                || $parsedDate->format('Y-m-d') !== $dueDate
-            ) {
-
-                die('Please enter a valid due date.');
-            }
-        }
-
-        $model = new Onboarding();
-
-        $result = $model->requestDocument(
-            (int) $onboardingId,
-            $documentName,
-            $description,
-            $requestType !== '' ? $requestType : null,
-            $actionType,
-            $priority,
-            $dueDate !== '' ? $dueDate : null,
-            (int) $_SESSION['user_id'],
-            $this->actorName()
-        );
-
-        if (!$result['success']) {
-
-            die($result['message']);
-        }
-
-        /*
-        * Return to the employee onboarding page.
-        */
-        header(
-            "Location: ?page=onboarding-view&employee_id=" .
-            $this->getEmployeeIdFromOnboarding(
-                (int) $onboardingId
-            )
-        );
-
-        exit;
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | VERIFY DOCUMENT
-    |--------------------------------------------------------------------------
-    */
-
-    public function updateDocument()
-    {
-        $this->requireLogin();
-
-        $documentId = filter_input(
-            INPUT_POST,
-            'document_id',
-            FILTER_VALIDATE_INT
-        );
-
-        $documentName = trim(
-            $_POST['document_name'] ?? ''
-        );
-
-        $description = trim(
-            $_POST['description'] ?? ''
-        );
-
-        $requestType = trim(
-            $_POST['request_type'] ?? ''
-        );
-
-        $actionType = trim(
-            $_POST['action_type'] ?? ''
-        );
-
-        $priority = trim(
-            $_POST['priority'] ?? ''
-        );
-
-        $dueDate = trim(
-            $_POST['due_date'] ?? ''
-        );
-
-        if (!$documentId) {
-            $this->jsonResponse([
-                'success' => false,
-                'message' => 'Invalid document.'
-            ]);
-            return;
-        }
-
-        if ($documentName === '') {
-            $this->jsonResponse([
-                'success' => false,
-                'message' => 'Document name cannot be empty.'
-            ]);
-            return;
-        }
-
-        if (mb_strlen($documentName) > 150) {
-            $this->jsonResponse([
-                'success' => false,
-                'message' => 'Document name must not exceed 150 characters.'
-            ]);
-            return;
-        }
-
-        if (mb_strlen($description) > 500) {
-            $this->jsonResponse([
-                'success' => false,
-                'message' => 'Instructions must not exceed 500 characters.'
-            ]);
-            return;
-        }
-
-        if (
-            $requestType !== ''
-            && !array_key_exists(
-                $requestType,
-                Onboarding::REQUEST_TYPES
-            )
-        ) {
-            $this->jsonResponse([
-                'success' => false,
-                'message' => 'Please select a valid request type.'
-            ]);
-            return;
-        }
-
-        if (!in_array($actionType, Onboarding::ACTION_TYPES, true)) {
-            $actionType = 'document';
-        }
-
-        if (!in_array($priority, Onboarding::PRIORITIES, true)) {
-            $priority = 'Normal';
-        }
-
-        if ($dueDate !== '') {
-            $parsedDate = \DateTime::createFromFormat(
-                'Y-m-d',
-                $dueDate
-            );
-
-            if (
-                $parsedDate === false
-                || $parsedDate->format('Y-m-d') !== $dueDate
-            ) {
-                $this->jsonResponse([
-                    'success' => false,
-                    'message' => 'Please enter a valid due date.'
-                ]);
-                return;
-            }
-        }
-
-        $model = new Onboarding();
-        $result = $model->updateDocumentName(
-            (int) $documentId,
-            $documentName,
-            $description,
-            $requestType !== '' ? $requestType : null,
-            $actionType,
-            $priority,
-            $dueDate !== '' ? $dueDate : null,
-            $this->actorName()
-        );
-
-        $this->jsonResponse($result);
-    }
-    
-    public function deleteDocument()
-    {
-        $this->requireLogin();
-
-        $documentId = filter_input(
-            INPUT_POST,
-            'document_id',
-            FILTER_VALIDATE_INT
-        );
-
-        if (!$documentId) {
-            $this->jsonResponse([
-                'success' => false,
-                'message' => 'Invalid document.'
-            ]);
-            return;
-        }
-
-        $model = new Onboarding();
-        $result = $model->deleteDocument(
-            (int) $documentId,
-            $this->actorName()
-        );
-
-        $this->jsonResponse($result);
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | VERIFY DOCUMENT
-    |--------------------------------------------------------------------------
-    */
-
-    public function verifyDocument()
-    {
-        $this->requireLogin();
-
-        $documentId = filter_input(
-            INPUT_POST,
-            'document_id',
-            FILTER_VALIDATE_INT
-        );
-
-        $remarks = trim(
-            $_POST['remarks'] ?? ''
-        );
-
-        if (!$documentId) {
-
-            $this->jsonResponse([
-                'success' => false,
-                'message' => 'Invalid document.'
-            ]);
-
-            return;
-        }
-
-        if (mb_strlen($remarks) > 1000) {
-
-            $this->jsonResponse([
-                'success' => false,
-                'message' => 'Remarks must not exceed 1000 characters.'
-            ]);
-
-            return;
-        }
-
-        $model = new Onboarding();
-
-        $result = $model->verifyDocument(
-            (int) $documentId,
-            $remarks,
-            (int) $_SESSION['user_id'],
-            $this->actorName()
-        );
-
-        $this->jsonResponse($result);
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | REJECT DOCUMENT
-    |--------------------------------------------------------------------------
-    */
-
-    public function rejectDocument()
-    {
-        $this->requireLogin();
-
-        $documentId = filter_input(
-            INPUT_POST,
-            'document_id',
-            FILTER_VALIDATE_INT
-        );
-
-        $remarks = trim(
-            $_POST['remarks'] ?? ''
-        );
-
-        if (!$documentId) {
-
-            $this->jsonResponse([
-                'success' => false,
-                'message' => 'Invalid document.'
-            ]);
-
-            return;
-        }
-
-        /*
-        * Rejection remarks are required.
-        */
-        if ($remarks === '') {
-
-            $this->jsonResponse([
-                'success' => false,
-                'message' => 'Rejection remarks are required.'
-            ]);
-
-            return;
-        }
-
-        if (mb_strlen($remarks) > 1000) {
-
-            $this->jsonResponse([
-                'success' => false,
-                'message' => 'Remarks must not exceed 1000 characters.'
-            ]);
-
-            return;
-        }
-
-        $model = new Onboarding();
-
-        $result = $model->rejectDocument(
-            (int) $documentId,
-            $remarks,
-            (int) $_SESSION['user_id'],
-            $this->actorName()
-        );
-
-        $this->jsonResponse($result);
-    }
 
     /*
     |--------------------------------------------------------------------------
@@ -1117,28 +698,4 @@ class OnboardingController
         exit;
     }
 
-    private function getEmployeeIdFromOnboarding(
-        int $onboardingId
-    ): int {
-
-        $db = \Core\Database::connection();
-
-        $stmt = $db->prepare("
-            SELECT employee_id
-            FROM employees
-            WHERE application_id = (
-                SELECT application_id
-                FROM onboarding
-                WHERE onboarding_id = ?
-                LIMIT 1
-            )
-            LIMIT 1
-        ");
-
-        $stmt->execute([
-            $onboardingId
-        ]);
-
-        return (int) $stmt->fetchColumn();
-    }
 }

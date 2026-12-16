@@ -2,9 +2,8 @@
 
 namespace App\Controllers;
 
-use App\Models\AssignedRequests;
 use App\Models\Dashboard;
-use App\Models\Onboarding;
+use App\Models\OnboardingTasks;
 use App\Services\Auth;
 
 class DashboardController
@@ -286,26 +285,13 @@ class DashboardController
             );
 
 
-        /*
-        |--------------------------------------------------------------------------
-        | Assigned requests
-        |--------------------------------------------------------------------------
-        |
-        | Work HR or Admin assigned to this employee. Read through the
-        | AssignedRequests model so the derived status, priority and
-        | overdue flag can never disagree with the Assigned Requests page.
-        |
-        */
+        $employeeTasks = array_values(array_filter(
+            (new OnboardingTasks())->getEmployeeTasks($employeeId),
+            static fn(array $task): bool => ($task['assigned_to'] ?? '') === 'New Hire'
+                && ($task['status'] ?? '') !== 'locked'
+        ));
 
-        $assignedRequests =
-            (new AssignedRequests())
-                ->getRequestsForEmployee(
-                    $employeeId
-                );
-
-
-        $totalAssigned =
-            count($assignedRequests);
+        $totalAssignedTasks = count($employeeTasks);
 
 
         $assignedPending = 0;
@@ -317,59 +303,46 @@ class DashboardController
         $assignedOverdue = 0;
 
 
-        foreach ($assignedRequests as $assigned) {
-
-            switch ($assigned['status'] ?? '') {
-
-                case 'Pending Action':
-
-                    $assignedPending++;
-
-                    break;
-
-
-                case 'In Progress':
-
-                    $assignedInProgress++;
-
-                    break;
-
-
-                case 'Completed':
-
-                    $assignedCompleted++;
-
-                    break;
-
+        foreach ($employeeTasks as &$assigned) {
+            $taskStatus = (string) ($assigned['status'] ?? '');
+            if (in_array($taskStatus, ['not-started', 'needs-revision'], true)) {
+                $assigned['status'] = 'Pending Action';
+                $assignedPending++;
+            } elseif (in_array($taskStatus, ['in-progress', 'submitted'], true)) {
+                $assigned['status'] = 'In Progress';
+                $assignedInProgress++;
+            } elseif (in_array($taskStatus, ['completed', 'waived'], true)) {
+                $assigned['status'] = 'Completed';
+                $assignedCompleted++;
+            } else {
+                $assigned['status'] = 'Upcoming';
             }
-
-
             if (!empty($assigned['is_overdue'])) {
                 $assignedOverdue++;
             }
         }
+        unset($assigned);
 
 
-        /*
-         * The model already returns actionable items first, so the top of
-         * this slice is what actually needs the employee's attention.
-         */
-
-        $recentAssignedRequests =
+        $recentAssignedTasks =
             array_slice(
-                $assignedRequests,
+                $employeeTasks,
                 0,
                 5
             );
 
 
-        /*
-         * Type icons, shared with the Onboarding "Request Document" form
-         * and the Assigned Requests page.
-         */
-
-        $assignedTypes =
-            Onboarding::REQUEST_TYPES;
+        $assignedTypes = [
+            'Document Upload' => 'fa-file-arrow-up',
+            'Form / Information' => 'fa-rectangle-list',
+            'Acknowledgment' => 'fa-file-signature',
+            'Orientation / Event' => 'fa-calendar-check',
+            'Training' => 'fa-graduation-cap',
+            'Quiz / Assessment' => 'fa-clipboard-question',
+            'Account Setup' => 'fa-user-gear',
+            'HR / Internal Action' => 'fa-user-shield',
+            'Evaluation' => 'fa-chart-line',
+        ];
 
 
         /*

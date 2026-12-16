@@ -1126,7 +1126,8 @@ class Applicant
                     employee_number,
                     position_id,
                     hire_date,
-                    employment_status
+                    employment_status,
+                    employment_type
                 )
                 VALUES
                 (
@@ -1135,7 +1136,8 @@ class Applicant
                     :employee_number,
                     :position_id,
                     :hire_date,
-                    :employment_status
+                    :employment_status,
+                    :employment_type
                 )
             ");
 
@@ -1156,12 +1158,73 @@ class Applicant
                     $hireDate,
 
                 ':employment_status' =>
-                    $employmentStatus
+                    $employmentStatus,
+
+                ':employment_type' =>
+                    $offer['employment_type']
             ]);
 
 
             $employeeId =
                 (int) $this->db->lastInsertId();
+
+
+            /*
+             * 6b. Record the Hired lifecycle event consumed by the
+             * outbound employment-events integration API.
+             */
+            $historyStmt = $this->db->prepare("
+                INSERT INTO employment_history
+                (
+                    employee_id,
+                    change_type,
+                    new_position_id,
+                    new_department_id,
+                    new_status,
+                    new_employment_type,
+                    effective_date,
+                    remarks,
+                    recorded_by
+                )
+                VALUES
+                (
+                    :employee_id,
+                    'Hired',
+                    :new_position_id,
+                    :new_department_id,
+                    :new_status,
+                    :new_employment_type,
+                    :effective_date,
+                    :remarks,
+                    :recorded_by
+                )
+            ");
+
+            $historyStmt->execute([
+                ':employee_id' =>
+                    $employeeId,
+
+                ':new_position_id' =>
+                    $application['position_id'],
+
+                ':new_department_id' =>
+                    $application['department_id'],
+
+                ':new_status' =>
+                    $employmentStatus,
+
+                ':new_employment_type' =>
+                    $offer['employment_type'],
+
+                ':effective_date' =>
+                    $hireDate,
+
+                ':remarks' =>
+                    'Hired through the recruitment pipeline.',
+
+                ':recorded_by' =>
+                    Auth::userId()
+            ]);
 
 
             /*

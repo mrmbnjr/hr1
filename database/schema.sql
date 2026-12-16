@@ -510,86 +510,6 @@ CREATE TABLE onboarding (
         REFERENCES applications(application_id)
 );
 
-CREATE TABLE onboarding_documents (
-    document_id INT AUTO_INCREMENT PRIMARY KEY,
-
-    onboarding_id INT NOT NULL,
-    employee_id INT NULL,
-
-    document_name VARCHAR(150) NOT NULL,
-    instruction VARCHAR(255),
-    file_path VARCHAR(255),
-    remarks TEXT NULL,
-
-    status ENUM(
-        'Requested',
-        'Submitted',
-        'Approved',
-        'Rejected'
-    ) NOT NULL DEFAULT 'Requested',
-
-    -- Request workflow extensions
-    request_type VARCHAR(100) NULL,
-    priority ENUM('Normal', 'High', 'Urgent') NOT NULL DEFAULT 'Normal',
-    due_date DATE NULL,
-    assigned_by INT NULL,
-    action_type ENUM('document', 'response', 'confirmation') NOT NULL DEFAULT 'document',
-
-    -- Employee submission
-    response_text TEXT NULL,
-    submission_file_size INT UNSIGNED NULL,
-    submission_mime VARCHAR(120) NULL,
-    submitted_at TIMESTAMP NULL DEFAULT NULL,
-
-    -- HR review
-    reviewed_by INT NULL,
-    reviewed_at TIMESTAMP NULL DEFAULT NULL,
-
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-
-    INDEX idx_onboarding_documents_employee (employee_id, status),
-    INDEX idx_onboarding_documents_due (due_date),
-
-    FOREIGN KEY (onboarding_id)
-        REFERENCES onboarding(onboarding_id)
-        ON DELETE CASCADE,
-
-    CONSTRAINT fk_onboarding_documents_assigned_by
-        FOREIGN KEY (assigned_by)
-        REFERENCES users(user_id)
-        ON DELETE SET NULL,
-
-    CONSTRAINT fk_onboarding_documents_reviewed_by
-        FOREIGN KEY (reviewed_by)
-        REFERENCES users(user_id)
-        ON DELETE SET NULL
-);
-
-CREATE TABLE onboarding_activity (
-    activity_id INT AUTO_INCREMENT PRIMARY KEY,
-
-    onboarding_id INT NOT NULL,
-    document_id INT NULL,
-
-    actor VARCHAR(150) NOT NULL,
-    action VARCHAR(100) NOT NULL,
-    remarks TEXT NULL,
-
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-
-    INDEX idx_onboarding_activity_onboarding (onboarding_id, created_at),
-    INDEX idx_onboarding_activity_document (document_id),
-
-    FOREIGN KEY (onboarding_id)
-        REFERENCES onboarding(onboarding_id)
-        ON DELETE CASCADE,
-
-    FOREIGN KEY (document_id)
-        REFERENCES onboarding_documents(document_id)
-        ON DELETE SET NULL
-);
-
 CREATE TABLE onboarding_templates (
     template_id INT AUTO_INCREMENT PRIMARY KEY,
     template_name VARCHAR(150) NOT NULL,
@@ -724,7 +644,7 @@ CREATE TABLE onboarding_tasks (
 CREATE TABLE onboarding_task_submissions (
     submission_id INT AUTO_INCREMENT PRIMARY KEY,
     task_id INT NOT NULL,
-    submitted_by INT NOT NULL,
+    submitted_by INT NULL,
     response_text TEXT NULL,
     file_path VARCHAR(500) NULL,
     original_filename VARCHAR(255) NULL,
@@ -737,6 +657,20 @@ CREATE TABLE onboarding_task_submissions (
     FOREIGN KEY (task_id) REFERENCES onboarding_tasks(task_id) ON DELETE CASCADE,
     FOREIGN KEY (submitted_by) REFERENCES users(user_id) ON DELETE CASCADE,
     FOREIGN KEY (reviewed_by) REFERENCES users(user_id) ON DELETE SET NULL
+);
+
+CREATE TABLE onboarding_activity (
+    activity_id INT AUTO_INCREMENT PRIMARY KEY,
+    onboarding_id INT NOT NULL,
+    task_id INT NULL,
+    actor VARCHAR(150) NOT NULL,
+    action VARCHAR(100) NOT NULL,
+    remarks TEXT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_onboarding_activity_onboarding (onboarding_id, created_at),
+    INDEX idx_onboarding_activity_task (task_id),
+    FOREIGN KEY (onboarding_id) REFERENCES onboarding(onboarding_id) ON DELETE CASCADE,
+    FOREIGN KEY (task_id) REFERENCES onboarding_tasks(task_id) ON DELETE SET NULL
 );
 
 CREATE TABLE employees (
@@ -949,12 +883,6 @@ ALTER TABLE users
 ADD CONSTRAINT fk_users_employee
 FOREIGN KEY (employee_id)
 REFERENCES employees(employee_id);
-
-ALTER TABLE onboarding_documents
-ADD CONSTRAINT fk_onboarding_documents_employee
-FOREIGN KEY (employee_id)
-REFERENCES employees(employee_id)
-ON DELETE SET NULL;
 
 CREATE TABLE activity_logs (
     activity_id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

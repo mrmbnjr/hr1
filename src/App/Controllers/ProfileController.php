@@ -111,6 +111,7 @@ class ProfileController
 
         $userId = (int) Auth::userId();
         $action = (string) ($_POST['action'] ?? '');
+        $updateSucceeded = false;
 
         try {
             match ($action) {
@@ -120,11 +121,21 @@ class ProfileController
                 'password'          => $this->updatePassword($userId),
                 default    => throw new RuntimeException('Unknown profile action.'),
             };
+            $updateSucceeded = true;
         } catch (PDOException $exception) {
             error_log('Profile update failed: ' . $exception->getMessage());
             $this->flash('error', 'The change could not be saved. Please check the values and try again.', $this->tabForAction($action));
         } catch (Throwable $exception) {
             $this->flash('error', $exception->getMessage(), $this->tabForAction($action));
+        }
+
+        if (
+            $updateSucceeded
+            && $action === 'password'
+            && isset($_SESSION['sso_authorization_pending'])
+        ) {
+            header('Location: ' . url('?page=sso-authorize&continue=1'));
+            exit;
         }
 
         header('Location: ' . url('?page=profile&tab=') . $this->tabForAction($action));

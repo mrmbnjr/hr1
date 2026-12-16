@@ -3,7 +3,11 @@
 namespace App\Models;
 
 use Core\Database;
+use DateTimeImmutable;
+use InvalidArgumentException;
 use PDO;
+use RuntimeException;
+use Throwable;
 
 class EmployeeRecords
 {
@@ -20,6 +24,9 @@ class EmployeeRecords
             e.position_id,
             e.hire_date,
             e.employment_status,
+            e.regularization_date,
+            e.separation_date,
+            e.separation_reason,
 
             app.resume_file,
             app.academic_document_file,
@@ -158,6 +165,176 @@ class EmployeeRecords
         $stmt->execute([':employee_id' => $employeeId]);
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | UPDATE EMPLOYMENT LIFECYCLE
+    |--------------------------------------------------------------------------
+    | Applies an HR/Admin status change or separation to the employee record
+    | and writes the matching employment_history row in one transaction so
+    | the outbound employment-events API can publish the change.
+    */
+
+    public function updateEmploymentLifecycle(
+        int $employeeId,
+        string $action,
+        ?string $newStatus,
+        string $effectiveDate,
+        ?string $remarks,
+        ?int $recordedBy
+    ): void {
+        if (!in_array($action, ['status_change', 'separation'], true)) {
+            throw new InvalidArgumentException('Select a valid employment action.');
+        }
+
+        $effective = DateTimeImmutable::createFromFormat('!Y-m-d', $effectiveDate);
+        $dateErrors = DateTimeImmutable::getLastErrors();
+        if (
+            $effective === false
+            || ($dateErrors !== false && ($dateErrors['warning_count'] > 0 || $dateErrors['error_count'] > 0))
+            || $effective->format('Y-m-d') !== $effectiveDate
+        ) {
+            throw new InvalidArgumentException('Enter a valid effective date.');
+        }
+
+        $remarks = $remarks !== null ? trim($remarks) : '';
+        if (mb_strlen($remarks) > 500) {
+            throw new InvalidArgumentException('Remarks must be 500 characters or fewer.');
+        }
+
+        if ($action === 'status_change') {
+            if (!in_array($newStatus, ['Probationary', 'Regular', 'Contract'], true)) {
+                throw new InvalidArgumentException('Select a valid employment status.');
+            }
+        } elseif ($remarks === '') {
+            throw new InvalidArgumentException('Enter a reason for the separation.');
+        }
+
+        $this->db->beginTransaction();
+
+        try {
+            $stmt = $this->db->prepare(
+                'SELECT
+                    e.employee_id,
+                    e.position_id,
+                    e.employment_status,
+                    e.employment_type,
+                    e.hire_date,
+                    e.regularization_date,
+                    e.separation_date,
+                    p.department_id
+                 FROM employees e
+                 INNER JOIN positions p
+                    ON p.position_id = e.position_id
+                 WHERE e.employee_id = :employee_id
+                 FOR UPDATE'
+            );
+            $stmt->execute([':employee_id' => $employeeId]);
+            $employee = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$employee) {
+                throw new RuntimeException('Employee record not found.');
+            }
+
+            if (!empty($employee['separation_date'])) {
+                throw new RuntimeException('This employee record is already separated.');
+            }
+
+            if (!empty($employee['hire_date']) && $effectiveDate < (string) $employee['hire_date']) {
+                throw new InvalidArgumentException('The effective date cannot be earlier than the hire date.');
+            }
+
+            $oldStatus = (string) $employee['employment_status'];
+            $employmentType = $employee['employment_type'];
+            $positionId = (int) $employee['position_id'];
+            $departmentId = (int) $employee['department_id'];
+
+            if ($action === 'status_change') {
+                if ($newStatus === $oldStatus) {
+                    throw new InvalidArgumentException('Select a status different from the current employment status.');
+                }
+
+                if ($newStatus === 'Regular' && empty($employee['regularization_date'])) {
+                    $update = $this->db->prepare(
+                        'UPDATE employees
+                         SET employment_status = :employment_status,
+                             regularization_date = :regularization_date
+                         WHERE employee_id = :employee_id'
+                    );
+                    $update->execute([
+                        ':employment_status' => $newStatus,
+                        ':regularization_date' => $effectiveDate,
+                        ':employee_id' => $employeeId,
+                    ]);
+                } else {
+                    $update = $this->db->prepare(
+                        'UPDATE employees
+                         SET employment_status = :employment_status
+                         WHERE employee_id = :employee_id'
+                    );
+                    $update->execute([
+                        ':employment_status' => $newStatus,
+                        ':employee_id' => $employeeId,
+                    ]);
+                }
+
+                $changeType = 'Status Change';
+                $newHistoryStatus = $newStatus;
+            } else {
+                $update = $this->db->prepare(
+                    'UPDATE employees
+                     SET separation_date = :separation_date,
+                         separation_reason = :separation_reason
+                     WHERE employee_id = :employee_id'
+                );
+                $update->execute([
+                    ':separation_date' => $effectiveDate,
+                    ':separation_reason' => $remarks,
+                    ':employee_id' => $employeeId,
+                ]);
+
+                $changeType = 'Separation';
+                $newHistoryStatus = 'Separated';
+            }
+
+            $history = $this->db->prepare(
+                'INSERT INTO employment_history
+                    (employee_id, change_type, old_position_id, new_position_id,
+                     old_department_id, new_department_id, old_status, new_status,
+                     old_employment_type, new_employment_type, effective_date,
+                     remarks, recorded_by)
+                 VALUES
+                    (:employee_id, :change_type, :old_position_id, :new_position_id,
+                     :old_department_id, :new_department_id, :old_status, :new_status,
+                     :old_employment_type, :new_employment_type, :effective_date,
+                     :remarks, :recorded_by)'
+            );
+            $history->execute([
+                ':employee_id' => $employeeId,
+                ':change_type' => $changeType,
+                ':old_position_id' => $positionId,
+                ':new_position_id' => $positionId,
+                ':old_department_id' => $departmentId,
+                ':new_department_id' => $departmentId,
+                ':old_status' => $oldStatus,
+                ':new_status' => $newHistoryStatus,
+                ':old_employment_type' => $employmentType,
+                ':new_employment_type' => $employmentType,
+                ':effective_date' => $effectiveDate,
+                ':remarks' => $remarks !== '' ? $remarks : null,
+                ':recorded_by' => $recordedBy,
+            ]);
+
+            $this->db->commit();
+        } catch (Throwable $exception) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+
+            throw $exception;
+        }
     }
 
 

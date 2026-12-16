@@ -23,6 +23,9 @@ $emergencyContacts = $emergencyContacts ?? [];
 $employeeDocuments = $employeeDocuments ?? [];
 $employmentHistory = $employmentHistory ?? [];
 $canViewPrivateEmployeeDetails = $canViewPrivateEmployeeDetails ?? false;
+$canManageEmployment = $canManageEmployment ?? false;
+$employeeRecordsCsrf = $employeeRecordsCsrf ?? '';
+$flash = $flash ?? null;
 
 $activityDeviceLabel = static function (?string $userAgent): string {
     $userAgent = $userAgent ?? '';
@@ -160,6 +163,17 @@ $initial = strtoupper(
     <?php require BASE_PATH . '/resources/views/includes/navbar.php'; ?>
 
     <div class="employee-record-page">
+
+        <?php if ($flash): ?>
+            <?php $flashType = ($flash['type'] ?? '') === 'success' ? 'success' : 'danger'; ?>
+            <div class="alert alert-<?= $flashType ?>" role="<?= $flashType === 'success' ? 'status' : 'alert' ?>">
+                <i class="fa-solid <?= $flashType === 'success' ? 'fa-circle-check' : 'fa-circle-exclamation' ?>" aria-hidden="true"></i>
+                <div>
+                    <span class="alert-title"><?= $flashType === 'success' ? 'Saved' : 'Unable to save' ?></span>
+                    <?= htmlspecialchars((string) ($flash['message'] ?? '')) ?>
+                </div>
+            </div>
+        <?php endif; ?>
 
         <?php if (empty($employee)): ?>
 
@@ -701,6 +715,77 @@ $initial = strtoupper(
                             </div>
 
                         </section>
+
+                        <?php if ($canManageEmployment): ?>
+                            <section class="record-card">
+
+                                <div class="record-card-header">
+                                    <div>
+                                        <h2>Update Employment Status</h2>
+                                        <p>
+                                            Record a status change such as regularization, or an employee separation.
+                                            Saved changes are published by the employment-events API.
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <?php if (!empty($employee['separation_date'])): ?>
+                                    <div class="empty-state compact">
+                                        <i class="fa-solid fa-user-slash"></i>
+                                        <h3>Employment Separated</h3>
+                                        <p>
+                                            Separation was recorded on <?= htmlspecialchars((string) $employee['separation_date']) ?>.
+                                            No further lifecycle changes can be recorded for this employee.
+                                        </p>
+                                    </div>
+                                <?php else: ?>
+                                    <form method="POST" action="<?= htmlspecialchars(url('?page=employee-employment-update')) ?>" class="employment-lifecycle-form">
+                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($employeeRecordsCsrf) ?>">
+                                        <input type="hidden" name="employee_id" value="<?= (int) ($employee['employee_id'] ?? 0) ?>">
+
+                                        <div class="field-grid">
+                                            <div class="form-group">
+                                                <label for="lifecycleAction">Action</label>
+                                                <select id="lifecycleAction" name="action" required>
+                                                    <option value="status_change">Status Change</option>
+                                                    <option value="separation">Separation</option>
+                                                </select>
+                                            </div>
+
+                                            <div class="form-group">
+                                                <label for="lifecycleStatus">New Status (Status Change only)</label>
+                                                <select id="lifecycleStatus" name="new_status">
+                                                    <option value="">— Select status —</option>
+                                                    <?php foreach (['Probationary', 'Regular', 'Contract'] as $statusOption): ?>
+                                                        <option value="<?= htmlspecialchars($statusOption) ?>" <?= $employmentStatus === $statusOption ? 'disabled' : '' ?>>
+                                                            <?= htmlspecialchars($statusOption) ?>
+                                                        </option>
+                                                    <?php endforeach; ?>
+                                                </select>
+                                            </div>
+
+                                            <div class="form-group">
+                                                <label for="lifecycleEffectiveDate">Effective Date</label>
+                                                <input type="date" id="lifecycleEffectiveDate" name="effective_date" value="<?= htmlspecialchars(date('Y-m-d')) ?>" required>
+                                            </div>
+
+                                            <div class="form-group is-wide">
+                                                <label for="lifecycleRemarks">Remarks (required for Separation)</label>
+                                                <textarea id="lifecycleRemarks" name="remarks" rows="2" maxlength="500" placeholder="Optional for status changes; required as the separation reason."></textarea>
+                                            </div>
+                                        </div>
+
+                                        <div class="form-actions-end">
+                                            <button type="submit" class="btn-primary">
+                                                <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
+                                                Record Change
+                                            </button>
+                                        </div>
+                                    </form>
+                                <?php endif; ?>
+
+                            </section>
+                        <?php endif; ?>
 
                         <section class="record-card">
 

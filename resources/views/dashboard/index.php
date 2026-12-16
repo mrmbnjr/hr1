@@ -409,8 +409,8 @@ $statCards = [
                         <?php
                         $onboardingStatus = strtolower(str_replace(' ', '-', $employee['onboarding_status'] ?? 'pending'));
                         $progressPercent  = (int) ($employee['progress'] ?? 0);
-                        $pendingDocuments = (int) ($employee['pending_documents'] ?? 0);
-                        $currentDocument  = $employee['current_document'] ?? null;
+                        $pendingTasks = (int) ($employee['pending_tasks'] ?? 0);
+                        $currentTask  = $employee['current_task'] ?? null;
                         ?>
                         <div class="onboarding-item">
                             <div class="onboarding-identity">
@@ -433,17 +433,17 @@ $statCards = [
                                 <span>
                                     <?php if ($onboardingStatus === 'completed'): ?>
                                         Completed
-                                    <?php elseif ($currentDocument): ?>
-                                        <?= htmlspecialchars($currentDocument) ?>
+                                    <?php elseif ($currentTask): ?>
+                                        <?= htmlspecialchars($currentTask) ?>
                                     <?php else: ?>
-                                        Documents &amp; Requirements
+                                        Onboarding tasks
                                     <?php endif; ?>
                                 </span>
                                 <span>
                                     <?php if ($onboardingStatus === 'completed' && !empty($employee['completed_at'])): ?>
                                         <?= date('M j, Y', strtotime($employee['completed_at'])) ?>
-                                    <?php elseif ($pendingDocuments > 0): ?>
-                                        <?= $pendingDocuments ?> document<?= $pendingDocuments === 1 ? '' : 's' ?> left
+                                    <?php elseif ($pendingTasks > 0): ?>
+                                        <?= $pendingTasks ?> task<?= $pendingTasks === 1 ? '' : 's' ?> left
                                     <?php else: ?>
                                         In progress
                                     <?php endif; ?>

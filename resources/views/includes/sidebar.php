@@ -59,11 +59,6 @@ $onboardingSection = in_array($_GET['section'] ?? '', $validSections, true)
                 <span>My Requests</span>
             </a>
 
-            <a href="?page=assigned-requests" class="<?= $activeClass('assigned-requests') ?>">
-                <i class="fa-solid fa-clipboard-check"></i>
-                <span>Task Approvals</span>
-            </a>
-
             <a href="?page=profile" class="<?= $activeClass('profile') ?>">
                 <i class="fa-solid fa-circle-user"></i>
                 <span>Profile</span>

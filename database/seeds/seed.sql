@@ -13,12 +13,12 @@
 --     Applicant Management      applicants, applications, application_validations,
 --                               ai_screening, academic_document_evaluations
 --     Recruitment Management    departments, positions, job_postings, interviews
---     New Hire Onboarding       onboarding, onboarding_task_phases, onboarding_documents
+--     New Hire Onboarding       onboarding, onboarding_task_phases, onboarding_tasks,
+--                               onboarding_task_submissions
 --   Core HR
 --     Core Human Capital Mgmt   roles, users, employees, employee_number_sequence
 --     Employee Self-Service     employee_requests, password_reset_requests
---     Employee Records Mgmt     employees + onboarding_documents (per employee),
---                               activity_logs
+--     Employee Records Mgmt     employees, activity_logs
 --
 -- The sample company is a small Korean restaurant / merchandising business.
 -- Departments mirror the other MMS subsystems (HR, Finance, Supply Chain &
@@ -760,31 +760,6 @@ INSERT INTO onboarding (
 (1, DATE_SUB(CURDATE(), INTERVAL 18 DAY),  DATE_SUB(CURDATE(), INTERVAL 20 DAY),  NULL,                                'In Progress', 'Attended orientation; remaining pre-employment documents are pending.'),
 (4, NULL,                                  NULL,                                  NULL,                                'Pending', 'Newly hired; onboarding checklist has not been started yet.');
 
--- assigned_by: 1 = admin (Rafael / Maria), 3 = Maria HR (Juan / Sofia).
--- file_path and review columns are filled by the UPDATE block in section 10.
-INSERT INTO onboarding_documents (
-    onboarding_id, employee_id, document_name, instruction, status,
-    request_type, priority, due_date, assigned_by, action_type,
-    created_at, submitted_at
-) VALUES
--- Rafael (completed)
-(1, 1, 'Government-Issued ID',       'Upload a clear scan of your valid government ID.',         'Approved', 'Submit Required Document',   'Normal', DATE_SUB(CURDATE(), INTERVAL 135 DAY), 1, 'document', DATE_SUB(@now, INTERVAL 150 DAY), DATE_SUB(@now, INTERVAL 148 DAY)),
-(1, 1, 'NBI Clearance',              'Upload your latest NBI clearance.',                        'Approved', 'Submit Missing Requirement', 'Normal', DATE_SUB(CURDATE(), INTERVAL 135 DAY), 1, 'document', DATE_SUB(@now, INTERVAL 150 DAY), DATE_SUB(@now, INTERVAL 148 DAY)),
-(1, 1, 'Signed Employment Contract', 'Return the signed copy of your employment contract.',     'Approved', 'Submit Required Document',   'Normal', DATE_SUB(CURDATE(), INTERVAL 135 DAY), 1, 'document', DATE_SUB(@now, INTERVAL 150 DAY), DATE_SUB(@now, INTERVAL 148 DAY)),
--- Maria (completed)
-(2, 2, 'Government-Issued ID',       'Upload a clear scan of your valid government ID.',         'Approved', 'Submit Required Document',   'Normal', DATE_SUB(CURDATE(), INTERVAL 95 DAY),  1, 'document', DATE_SUB(@now, INTERVAL 110 DAY), DATE_SUB(@now, INTERVAL 108 DAY)),
-(2, 2, 'NBI Clearance',              'Upload your latest NBI clearance.',                        'Approved', 'Submit Missing Requirement', 'Normal', DATE_SUB(CURDATE(), INTERVAL 95 DAY),  1, 'document', DATE_SUB(@now, INTERVAL 110 DAY), DATE_SUB(@now, INTERVAL 108 DAY)),
-(2, 2, 'Signed Employment Contract', 'Return the signed copy of your employment contract.',     'Approved', 'Submit Required Document',   'Normal', DATE_SUB(CURDATE(), INTERVAL 95 DAY),  1, 'document', DATE_SUB(@now, INTERVAL 110 DAY), DATE_SUB(@now, INTERVAL 108 DAY)),
--- Juan (in progress)
-(3, 3, 'Government-Issued ID',       'Upload a clear scan of your valid government ID.',         'Approved', 'Submit Required Document',   'Normal', DATE_ADD(CURDATE(), INTERVAL 7 DAY),   3, 'document', DATE_SUB(@now, INTERVAL 20 DAY), DATE_SUB(@now, INTERVAL 18 DAY)),
-(3, 3, 'NBI Clearance',              'Upload your latest NBI clearance.',                        'Pending',  'Submit Missing Requirement', 'High',   DATE_ADD(CURDATE(), INTERVAL 7 DAY),   3, 'document', DATE_SUB(@now, INTERVAL 20 DAY), DATE_SUB(@now, INTERVAL 17 DAY)),
-(3, 3, 'Signed Employment Contract', 'Return the signed copy of your employment contract.',     'Pending',  'Submit Required Document',   'High',   DATE_ADD(CURDATE(), INTERVAL 7 DAY),   3, 'document', DATE_SUB(@now, INTERVAL 20 DAY), NULL),
--- Sofia (pending, nothing submitted yet)
-(4, 4, 'Government-Issued ID',       'Upload a clear scan of your valid government ID.',         'Pending',  'Submit Required Document',   'High',   DATE_ADD(CURDATE(), INTERVAL 14 DAY),  3, 'document', DATE_SUB(@now, INTERVAL 5 DAY), NULL),
-(4, 4, 'NBI Clearance',              'Upload your latest NBI clearance.',                        'Pending',  'Submit Missing Requirement', 'High',   DATE_ADD(CURDATE(), INTERVAL 14 DAY),  3, 'document', DATE_SUB(@now, INTERVAL 5 DAY), NULL),
-(4, 4, 'Signed Employment Contract', 'Return the signed copy of your employment contract.',     'Pending',  'Submit Required Document',   'High',   DATE_ADD(CURDATE(), INTERVAL 14 DAY),  3, 'document', DATE_SUB(@now, INTERVAL 5 DAY), NULL);
-
-
 -- =====================================================================
 -- 8. EMPLOYEE SELF-SERVICE
 -- =====================================================================
@@ -852,28 +827,8 @@ INSERT INTO activity_logs (
 
 
 -- =====================================================================
--- 10. ONBOARDING DOCUMENT ENRICHMENT + EMPLOYEE NUMBER SEQUENCE
+-- 10. EMPLOYEE NUMBER SEQUENCE
 -- =====================================================================
-
--- Every submitted document has a stored file.
-UPDATE onboarding_documents
-SET
-    file_path = CONCAT('onboarding_document_', document_id, '.pdf'),
-    submission_mime = 'application/pdf',
-    submission_file_size = 780 + (document_id * 7)
-WHERE submitted_at IS NOT NULL;
-
--- Approved / Rejected documents were reviewed by whoever assigned them.
-UPDATE onboarding_documents
-SET
-    reviewed_by = assigned_by,
-    reviewed_at = DATE_ADD(created_at, INTERVAL 4 DAY)
-WHERE status IN ('Approved', 'Rejected');
-
-UPDATE onboarding_documents
-SET response_text = 'Noted and verified against the submitted record.'
-WHERE status = 'Approved'
-  AND response_text IS NULL;
 
 -- Ten employees were seeded, so the next generated number is 11.
 UPDATE employee_number_sequence
@@ -965,19 +920,30 @@ SELECT template_phase_id, 'Submit onboarding feedback',
 FROM onboarding_template_phases WHERE template_id = @default_template_id AND phase_number = 5;
 
 INSERT INTO onboarding_task_phases
-    (onboarding_id, phase_number, phase_name, phase_description, status, unlocked_at)
+    (onboarding_id, phase_number, phase_name, phase_description, status, unlocked_at, completed_at)
 SELECT o.onboarding_id, p.phase_number, p.phase_name, p.phase_description,
-       IF(p.phase_number = 1, 'in-progress', 'locked'),
-       IF(p.phase_number = 1, NOW(), NULL)
+       CASE
+           WHEN o.onboarding_status = 'Completed' THEN 'completed'
+           WHEN p.phase_number = 1 THEN 'in-progress'
+           ELSE 'locked'
+       END,
+       CASE
+           WHEN o.onboarding_status = 'Completed' THEN o.completed_at
+           WHEN p.phase_number = 1 THEN NOW()
+           ELSE NULL
+       END,
+       CASE
+           WHEN o.onboarding_status = 'Completed' THEN o.completed_at
+           ELSE NULL
+       END
 FROM onboarding o
 INNER JOIN employees e ON e.application_id = o.application_id
-INNER JOIN onboarding_template_phases p ON p.template_id = @default_template_id
-WHERE o.onboarding_status <> 'Completed';
+INNER JOIN onboarding_template_phases p ON p.template_id = @default_template_id;
 
 INSERT INTO onboarding_tasks
     (onboarding_id, task_phase_id, template_task_id, title, instructions, task_type, assigned_to,
      assigned_user_id, verified_by, is_required, due_date, resource_url, allowed_file_types,
-     max_file_size_mb, schedule_at, location, facilitator, passing_score, sort_order, status)
+     max_file_size_mb, schedule_at, location, facilitator, passing_score, sort_order, status, completed_at)
 SELECT o.onboarding_id, instance_phase.task_phase_id, template_task.template_task_id,
        template_task.title, template_task.instructions, template_task.task_type,
        template_task.assigned_to, template_task.assigned_user_id, template_task.verified_by,
@@ -987,7 +953,15 @@ SELECT o.onboarding_id, instance_phase.task_phase_id, template_task.template_tas
        template_task.resource_url, template_task.allowed_file_types, template_task.max_file_size_mb,
        template_task.schedule_at, template_task.location, template_task.facilitator,
        template_task.passing_score, template_task.sort_order,
-       IF(instance_phase.status = 'in-progress', 'not-started', 'locked')
+       CASE
+           WHEN o.onboarding_status = 'Completed' THEN 'completed'
+           WHEN instance_phase.status = 'in-progress' THEN 'not-started'
+           ELSE 'locked'
+       END,
+       CASE
+           WHEN o.onboarding_status = 'Completed' THEN o.completed_at
+           ELSE NULL
+       END
 FROM onboarding o
 INNER JOIN employees e ON e.application_id = o.application_id
 INNER JOIN onboarding_task_phases instance_phase ON instance_phase.onboarding_id = o.onboarding_id

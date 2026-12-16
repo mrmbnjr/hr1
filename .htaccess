@@ -27,16 +27,19 @@ ServerSignature Off
     # 2. Outbound integration API route
     RewriteRule ^api/v1/employment-events/?$ index.php?page=api-v1-employment-events [QSA,E=HTTP_AUTHORIZATION:%{HTTP:Authorization},L]
 
-    # 3. Private application folders — never served directly
+    # 3. SSO token endpoint; forward HTTP Basic client authentication.
+    RewriteRule ^sso/token/?$ index.php?page=sso-token [QSA,E=HTTP_AUTHORIZATION:%{HTTP:Authorization},L,NC]
+
+    # 4. Private application folders — never served directly
     RewriteRule ^(src|resources|vendor|storage|database|tests|\.git)(/|$) - [F,L]
 
-    # 4. Dotfiles (.env, .gitignore, .user.ini ...) except /.well-known/ (SSL validation)
+    # 5. Dotfiles (.env, .gitignore, .user.ini ...) except /.well-known/ (SSL validation)
     RewriteRule (^|/)\.(?!well-known(/|$)) - [F,L]
 
-    # 5. Only index.php may execute directly
+    # 6. Only index.php may execute directly
     RewriteRule ^(?!index\.php$).+\.(php|phtml|phar|php[0-9])$ - [F,L]
 
-    # 6. Non-web files (SQL dumps, docs, lock/config files, logs)
+    # 7. Non-web files (SQL dumps, docs, lock/config files, logs)
     RewriteRule \.(sql|md|lock|json|log|ini|sh|bak|dist|ya?ml)$ - [NC,F,L]
 </IfModule>
 

@@ -27,6 +27,7 @@ class Integration
                 h.new_employment_type,
                 e.employee_id,
                 e.employee_number,
+                e.central_branch_id,
                 e.supervisor_id,
                 e.hire_date,
                 e.employment_status,
@@ -35,6 +36,8 @@ class Integration
                 e.separation_date,
                 p.position_id,
                 p.position_name,
+                ep.first_name,
+                ep.last_name,
                 d.department_id,
                 d.department_name,
                 old_position.position_name AS old_position_name,
@@ -44,6 +47,8 @@ class Integration
              FROM employment_history h
              INNER JOIN employees e
                 ON e.employee_id = h.employee_id
+             LEFT JOIN employee_profiles ep
+                ON ep.employee_id = e.employee_id
              LEFT JOIN positions p
                 ON p.position_id = e.position_id
              LEFT JOIN departments d
