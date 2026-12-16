@@ -123,7 +123,7 @@ INSERT INTO positions (department_id, role_id, position_name) VALUES
 -- =====================================================================
 -- 3. RECRUITMENT MANAGEMENT — JOB POSTINGS
 -- =====================================================================
--- One posting per position (uq_job_postings_position).
+-- Sample postings currently use one posting per selected position.
 -- 1 = Inventory Clerk                 (Open)
 -- 2 = Store Manager                   (Closed, filled)
 -- 3 = HR Assistant                    (Closed, filled)

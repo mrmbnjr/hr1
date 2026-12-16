@@ -146,7 +146,7 @@ CREATE TABLE job_postings (
 
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
-    UNIQUE KEY uq_job_postings_position (position_id),
+    INDEX idx_job_postings_position (position_id),
 
     FOREIGN KEY (position_id)
         REFERENCES positions(position_id),
@@ -760,24 +760,7 @@ CREATE TABLE employee_emergency_contacts (
         FOREIGN KEY (employee_id)
         REFERENCES employees(employee_id)
         ON DELETE RESTRICT
-        ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE employee_government_ids (
-    government_id INT AUTO_INCREMENT PRIMARY KEY,
-    employee_id INT NOT NULL,
-    id_type ENUM('SSS','PhilHealth','Pag-IBIG','TIN') NOT NULL,
-    id_number VARBINARY(512) NOT NULL,
-    encryption_version SMALLINT UNSIGNED NOT NULL DEFAULT 1,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-        ON UPDATE CURRENT_TIMESTAMP,
-    UNIQUE KEY uq_employee_government_id_type (employee_id, id_type),
-    CONSTRAINT fk_government_ids_employee
-        FOREIGN KEY (employee_id)
-        REFERENCES employees(employee_id)
-        ON DELETE RESTRICT
-        ON UPDATE CASCADE
+        ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE employee_documents (

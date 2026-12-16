@@ -124,7 +124,7 @@ The `employees` table is the central employee record used across the integrated 
 | --- | --- | --- |
 | **2: Workforce Management** (attendance, shifts, leave) | Active employee status, leave approver, and leave eligibility start date | `employees` (`employee_id`, `employee_number`, `supervisor_id`, `employment_status`, `hire_date`, `regularization_date`, `separation_date`), `positions`, `departments` |
 | **3: Performance & Development** | Employees and evaluators to assess, organization structure, promotion and transfer history, and onboarding completion | `employees`, `positions`, `departments`, `employment_history`, onboarding completion |
-| **4: Payroll & Benefits** | Employee identity, starting pay, employment type, and government identifiers for deductions | `employees`, `employee_profiles`, `employee_government_ids` (SSS, PhilHealth, Pag-IBIG and TIN), `job_offers.offered_salary`, `employees.employment_type`, `employment_history`, `employees.separation_date` |
+| **4: Payroll & Benefits** | Employee identity, starting pay, employment type, and government identifiers collected and managed by Team 4 | `employees`, `employee_profiles`, `job_offers.offered_salary`, `employees.employment_type`, `employment_history`, `employees.separation_date` |
 | **5: Finance** | Headcount, cost-center information, and payroll disbursement targets | `departments`, `positions`, active-employee counts |
 | **7: Fleet** | Employees with driver roles and valid employee licenses | `employees`, `positions`, `employee_documents` (license category and `expires_on`) |
 | **8: Facilities & Admin** | Employees and departments that may reserve rooms or book visitors | `employees`, `departments` |
