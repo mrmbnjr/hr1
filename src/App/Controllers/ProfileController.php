@@ -129,15 +129,6 @@ class ProfileController
             $this->flash('error', $exception->getMessage(), $this->tabForAction($action));
         }
 
-        if (
-            $updateSucceeded
-            && $action === 'password'
-            && isset($_SESSION['sso_authorization_pending'])
-        ) {
-            header('Location: ' . url('?page=sso-authorize&continue=1'));
-            exit;
-        }
-
         header('Location: ' . url('?page=profile&tab=') . $this->tabForAction($action));
         exit;
     }

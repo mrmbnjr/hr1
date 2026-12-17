@@ -13,8 +13,7 @@ use App\Controllers\EmployeeRequestsController;
 use App\Controllers\AssignedRequestsController;
 use App\Controllers\UserManagementController;
 use App\Controllers\ProfileController;
-use App\Controllers\IntegrationApiController;
-use App\Controllers\SsoController;
+use App\Controllers\ApiController;
 use App\Services\ActivityLogger;
 
 /*
@@ -31,7 +30,7 @@ require BASE_PATH . '/src/bootstrap.php';
 
 $page = $_GET['page'] ?? 'home';
 
-if (isset($_SESSION['user_id']) && $page !== 'login' && $page !== 'api-v1-employment-events') {
+if (isset($_SESSION['user_id']) && $page !== 'login' && $page !== 'api-v1') {
     $activityAction = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST'
         ? 'Submitted ' . $page . ' action'
         : 'Opened ' . $page . ' page';
@@ -47,28 +46,9 @@ if (isset($_SESSION['user_id']) && $page !== 'login' && $page !== 'api-v1-employ
 */
 
 switch ($page) {
+    case 'api-v1':
 
-    case 'api-v1-employment-events':
-
-        (new IntegrationApiController())->employmentEvents();
-
-        break;
-
-    case 'sso-authorize':
-
-        (new SsoController())->authorize();
-
-        break;
-
-    case 'sso-token':
-
-        (new SsoController())->exchangeCode();
-
-        break;
-
-    case 'sso-logout':
-
-        (new SsoController())->logout();
+        (new ApiController())->handle();
 
         break;
 

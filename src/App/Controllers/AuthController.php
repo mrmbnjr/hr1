@@ -150,8 +150,6 @@ class AuthController
 
         if (!empty($user['must_change_password'])) {
             $redirect = self::REDIRECT_CHANGE_PASSWORD;
-        } elseif (isset($_SESSION['sso_authorization_pending'])) {
-            $redirect = '?page=sso-authorize&continue=1';
         } else {
             $redirect = self::REDIRECT_DASHBOARD;
         }

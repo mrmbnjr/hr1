@@ -12,11 +12,11 @@ ServerSignature Off
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
-    # Never redirect a bearer-token API request from HTTP to HTTPS.
+    # Never redirect subsystem API requests from HTTP to HTTPS.
     RewriteCond %{HTTPS} !=on
     RewriteCond %{HTTP:X-Forwarded-Proto} !=https
     RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:[0-9]+)?$ [NC]
-    RewriteRule ^api/v1/employment-events/?$ - [F,L,NC]
+    RewriteRule ^api/v1(?:/|$) - [F,L,NC]
 
     # 1. Force HTTPS for other requests (skipped on localhost; proxy-aware)
     RewriteCond %{HTTPS} !=on
@@ -24,11 +24,8 @@ ServerSignature Off
     RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:[0-9]+)?$ [NC]
     RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
-    # 2. Outbound integration API route
-    RewriteRule ^api/v1/employment-events/?$ index.php?page=api-v1-employment-events [QSA,E=HTTP_AUTHORIZATION:%{HTTP:Authorization},L]
-
-    # 3. SSO token endpoint; forward HTTP Basic client authentication.
-    RewriteRule ^sso/token/?$ index.php?page=sso-token [QSA,E=HTTP_AUTHORIZATION:%{HTTP:Authorization},L,NC]
+    # 2. Read-only subsystem API
+    RewriteRule ^api/v1(?:/(.*))?$ index.php?page=api-v1&api_route=$1 [QSA,L,NC]
 
     # 4. Private application folders — never served directly
     RewriteRule ^(src|resources|vendor|storage|database|tests|\.git)(/|$) - [F,L]

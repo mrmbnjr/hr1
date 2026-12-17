@@ -8,5 +8,5 @@
 .env.*
 !.env.example
 
-TODO.MD
-AGENTS.MD
+TODO.md
+AGENTS.md

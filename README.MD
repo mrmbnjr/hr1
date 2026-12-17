@@ -144,6 +144,41 @@ Teams 2 to 4 are the critical integrations. Team 1 should agree trigger events w
 
 The `employment_history` table records these lifecycle events, so integrated teams can consume event data instead of continuously polling `employees`.
 
+#### Subsystem API
+
+HR1 exposes read-only REST endpoints at `/api/v1`:
+
+| Endpoint | Required scope |
+| --- | --- |
+| `GET /api/v1/health` | Any active API key |
+| `GET /api/v1/employees[?active=1]` | `employees` |
+| `GET /api/v1/employees/EMP-0001` | `employees` |
+| `GET /api/v1/departments` | `org` |
+| `GET /api/v1/positions` | `org` |
+| `GET /api/v1/changes?after=0` | `changes` |
+
+Create a key for a calling team with:
+
+```powershell
+php scripts/make_api_key.php team2 employees org
+```
+
+Send the resulting plaintext key once to that team. They must send it in the
+`X-API-Key` header. HR1 stores only its SHA-256 hash in `api_clients`.
+
+Configure other systems that HR1 calls with `INTEGRATION_PEERS`, for example:
+
+```env
+INTEGRATION_PEERS={"team2":{"url":"https://team2.example.com/api/v1","key":"PRIVATE_KEY"}}
+```
+
+Test configured peer systems with:
+
+```powershell
+php scripts/test_peer_connections.php
+php scripts/test_peer_connections.php team2 health
+```
+
 HR1 writes these events from its own workflows:
 
 - **Hired** — inserted in the same transaction that creates the employee when HR
@@ -159,36 +194,6 @@ HR1 writes these events from its own workflows:
   further lifecycle changes.
 
 Team 8 also archives the approved onboarding documents and signed contracts and may return an archived reference or retention status.
-
-#### Outbound employment-events API
-
-HR1 exposes the read-only lifecycle feed at `GET /api/v1/employment-events`. It returns
-the `Hired`, `Status Change`, and `Separation` records from `employment_history`, together
-with the current employee, position, department, and supervisor identifiers needed by
-downstream HR subsystems. It does not expose salary, government IDs, employee contact
-details, or history remarks, and it has no write operation.
-
-Configure a unique, high-entropy `HR1_INTEGRATION_API_KEY` in HR1's server-side `.env`.
-Generate a 256-bit key with `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"`, then
-add the result as `HR1_INTEGRATION_API_KEY=<generated-value>`.
-Send it only in the `Authorization: Bearer <key>` header; query-string credentials are
-not accepted. Keep the key out of source control and logs, share it only with the
-authorized subsystem, and use HTTPS (already enforced by the root `.htaccess` outside
-localhost). For example:
-
-```http
-GET /api/v1/employment-events?after_id=0&limit=50 HTTP/1.1
-Host: hr1.ramyum.store
-Accept: application/json
-Authorization: Bearer <HR1_INTEGRATION_API_KEY>
-```
-
-The JSON response includes `data` and a `meta.next_after_id` cursor. Store that cursor
-and send it as `after_id` on the next poll; continue while `meta.has_more` is true.
-`limit` defaults to 50 and may be from 1 through 100. Start at `after_id=0` to consume
-the available event history. Responses contain event IDs, event type and effective
-date, an employee's current employment snapshot, and old/new status, employment type,
-position, and department values where recorded.
 
 #### What Team 1 needs from other teams
 
@@ -467,7 +472,6 @@ Docker/Compose/host take precedence over the local file.
 | `APP_URL` | *(empty)* | Absolute base URL, used where a full URL is required (e.g. email links). |
 | `APP_TIMEZONE` | `Asia/Manila` | PHP timezone. |
 | `APP_BASE_PATH` | *(auto)* | URL prefix when served from a subfolder (e.g. `/hr1`). Leave empty to auto-detect. |
-| `HR1_INTEGRATION_API_KEY` | *(not set)* | Bearer key for the outbound employment-events API; generate a unique high-entropy value and keep it secret. |
 
 ### Database
 
@@ -486,6 +490,12 @@ Docker/Compose/host take precedence over the local file.
 | `GEMINI_API_KEY` | *(empty)* | API key. Required for any AI feature. |
 | `GEMINI_MODEL` | `gemini-2.5-flash` | Model name. |
 | `GEMINI_TIMEOUT` | `60` | Request timeout in seconds (minimum 10). |
+
+### Subsystem integrations
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `INTEGRATION_PEERS` | `{}` | JSON map of subsystem APIs that HR1 calls. Contains peer URLs and private API keys. |
 
 ### Mail (SMTP)
 

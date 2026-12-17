@@ -867,6 +867,15 @@ ADD CONSTRAINT fk_users_employee
 FOREIGN KEY (employee_id)
 REFERENCES employees(employee_id);
 
+CREATE TABLE api_clients (
+    client_id INT AUTO_INCREMENT PRIMARY KEY,
+    team_code VARCHAR(30) NOT NULL UNIQUE,
+    key_hash CHAR(64) NOT NULL UNIQUE,
+    scopes VARCHAR(255) NOT NULL,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE activity_logs (
     activity_id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     user_id INT NULL,

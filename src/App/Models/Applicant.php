@@ -1169,10 +1169,7 @@ class Applicant
                 (int) $this->db->lastInsertId();
 
 
-            /*
-             * 6b. Record the Hired lifecycle event consumed by the
-             * outbound employment-events integration API.
-             */
+            // 6b. Record the Hired lifecycle event.
             $historyStmt = $this->db->prepare("
                 INSERT INTO employment_history
                 (
