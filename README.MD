@@ -116,6 +116,12 @@ project root is the single front controller.
 
 ### Cross-Team Integrations
 
+1. PHP REST APIs – for communication between subsystems.
+2. JSON – for exchanging information.
+3. API keys or token-based authentication – for verifying authorized subsystems.
+4. HTTPS – for encrypting data in transit.
+5. .htaccess – for restricting access and managing API URLs.
+
 #### What Team 1 gives
 
 The `employees` table is the central employee record used across the integrated HR modules.
